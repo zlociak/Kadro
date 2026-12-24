@@ -402,7 +402,11 @@ public class MainActivity extends AppCompatActivity {
 
   JSONObject fetchItem(String url) throws Exception {
     HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    c.setInstanceFollowRedirects(true);
     c.setRequestProperty("User-Agent", UA);
+    c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+    c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+    c.setRequestProperty("Referer", "https://www.tiktok.com/");
     c.setConnectTimeout(15000);
     c.setReadTimeout(15000);
     ByteArrayOutputStream buf = new ByteArrayOutputStream();
@@ -410,10 +414,7 @@ public class MainActivity extends AppCompatActivity {
       byte[] part = new byte[8192];
       for (int n; (n = in.read(part)) > 0; ) buf.write(part, 0, n);
     }
-    String data = Tt.json(buf.toString("UTF-8"));
-    if (data == null) throw new IOException("no data");
-    return new JSONObject(data).getJSONObject("__DEFAULT_SCOPE__")
-        .getJSONObject("webapp.video-detail").getJSONObject("itemInfo").getJSONObject("itemStruct");
+    return Tt.item(buf.toString("UTF-8"));
   }
 
   void startDownload() {
