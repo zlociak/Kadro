@@ -11,6 +11,9 @@ import android.graphics.Color;
 import android.util.Log;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.google.android.material.color.DynamicColorsOptions;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.textfield.TextInputLayout;
@@ -50,11 +53,13 @@ public class MainActivity extends AppCompatActivity {
     p = getSharedPreferences("p", 0);
     AppCompatDelegate.setDefaultNightMode(Integer.parseInt(p.getString("mode", "-1")));
     super.onCreate(b);
+    setupSystemBars();
     String col = p.getString("color", "0");
     DynamicColorsOptions.Builder o = new DynamicColorsOptions.Builder();
     if (!col.equals("0")) o.setContentBasedSource(Color.parseColor(col));
     DynamicColors.applyToActivityIfAvailable(this, o.build());
     setContentView(R.layout.main);
+    applySystemBarInsets();
     setupSettingsTabs();
     CookieHandler.setDefault(cookies);
     link = findViewById(R.id.link);
@@ -167,6 +172,31 @@ public class MainActivity extends AppCompatActivity {
   int step = -1;
 
   static final String REPO = "zlociak/Kadro";
+
+  void setupSystemBars() {
+    WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+    getWindow().setStatusBarColor(Color.TRANSPARENT);
+    getWindow().setNavigationBarColor(Color.TRANSPARENT);
+    WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+    boolean light = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        != android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    controller.setAppearanceLightStatusBars(light);
+    controller.setAppearanceLightNavigationBars(light);
+  }
+
+  void applySystemBarInsets() {
+    View root = findViewById(R.id.root);
+    int left = root.getPaddingLeft();
+    int top = root.getPaddingTop();
+    int right = root.getPaddingRight();
+    int bottom = root.getPaddingBottom();
+    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+      androidx.core.graphics.Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+      view.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom);
+      return windowInsets;
+    });
+    androidx.core.view.ViewCompat.requestApplyInsets(root);
+  }
 
   void setupSettingsTabs() {
     TabLayout tabs = findViewById(R.id.settings_tabs);
@@ -317,6 +347,8 @@ public class MainActivity extends AppCompatActivity {
     }
     pendingUrl = urls.get(0);
     ((TextView) findViewById(R.id.download_name)).setText(R.string.preparing);
+    ((TextView) findViewById(R.id.download_error)).setVisibility(View.GONE);
+    ((ImageView) findViewById(R.id.download_preview)).setImageResource(R.drawable.ic_bg);
     findViewById(R.id.download_screen).setVisibility(View.VISIBLE);
     findViewById(R.id.home).setVisibility(View.GONE);
     findViewById(R.id.nav).setVisibility(View.GONE);
@@ -392,9 +424,15 @@ public class MainActivity extends AppCompatActivity {
       runOnUiThread(() -> findViewById(R.id.download_start).setEnabled(true));
     } catch (Exception e) {
       Log.e("Kadro", "Media preparation failed", e);
+      String reason = e.getMessage();
+      if (reason == null || reason.isEmpty()) reason = e.getClass().getSimpleName();
+      if (reason.length() > 160) reason = reason.substring(0, 160);
+      final String detail = reason;
       runOnUiThread(() -> {
         pendingMedia = null;
-        ((TextView) findViewById(R.id.download_name)).setText(R.string.fail);
+        ((TextView) findViewById(R.id.download_name)).setText(R.string.preview_unavailable_title);
+        ((TextView) findViewById(R.id.download_error)).setText(getString(R.string.preview_unavailable, detail));
+        findViewById(R.id.download_error).setVisibility(View.VISIBLE);
         findViewById(R.id.download_start).setEnabled(false);
       });
     }
@@ -409,10 +447,17 @@ public class MainActivity extends AppCompatActivity {
     c.setRequestProperty("Referer", "https://www.tiktok.com/");
     c.setConnectTimeout(15000);
     c.setReadTimeout(15000);
+    int responseCode = c.getResponseCode();
+    if (responseCode != HttpURLConnection.HTTP_OK) {
+      c.disconnect();
+      throw new IOException("HTTP " + responseCode);
+    }
     ByteArrayOutputStream buf = new ByteArrayOutputStream();
     try (InputStream in = c.getInputStream()) {
       byte[] part = new byte[8192];
       for (int n; (n = in.read(part)) > 0; ) buf.write(part, 0, n);
+    } finally {
+      c.disconnect();
     }
     return Tt.item(buf.toString("UTF-8"));
   }
@@ -493,6 +538,8 @@ public class MainActivity extends AppCompatActivity {
           int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
           long downloaded = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
           long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+          long reason = status == DownloadManager.STATUS_FAILED
+              ? c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) : 0;
           int progress = total > 0 ? (int) ((downloaded * 100L) / total) : -1;
           long elapsed = SystemClock.elapsedRealtime() - started;
           long remainingMillis = downloaded > 0 && total > downloaded && elapsed > 0
@@ -520,6 +567,8 @@ public class MainActivity extends AppCompatActivity {
               findViewById(R.id.download_start).setEnabled(true);
               ((TextView) findViewById(R.id.download_progress_text)).setText(
                   status == DownloadManager.STATUS_SUCCESSFUL ? R.string.ok : R.string.fail);
+              if (status == DownloadManager.STATUS_FAILED)
+                ((TextView) findViewById(R.id.download_remaining)).setText(getString(R.string.download_failed, reason));
             });
             return;
           }

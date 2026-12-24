@@ -82,4 +82,7 @@
   <string name="orange">Orange</string>
   <string name="slate">Slate</string>
   <string name="about_engine">Download engine: Kadro media parser; app version: %1$s</string>
+  <string name="preview_unavailable_title">Preview unavailable</string>
+  <string name="preview_unavailable">TikTok did not provide usable media details (%1$s). The video may be private, restricted, or require access. Try a public video link.</string>
+  <string name="download_failed">Download failed (reason %1$d)</string>
 </resources>

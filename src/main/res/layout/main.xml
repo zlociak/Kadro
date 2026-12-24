@@ -4,8 +4,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:fitsSystemWindows="true">
+    android:orientation="vertical">
   <TextView
       android:id="@+id/title"
       android:layout_width="wrap_content"
@@ -159,6 +158,13 @@
             android:layout_marginTop="12dp"
             android:text="@string/preparing"
             android:textAppearance="?textAppearanceTitleMedium"/>
+        <TextView
+            android:id="@+id/download_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:textAppearance="?textAppearanceBodyMedium"/>
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -320,56 +326,34 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/auto"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_paste"
-                  android:drawablePadding="12dp"
-                  android:text="@string/paste"/>
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/wifi"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_wifi"
-                  android:drawablePadding="12dp"
-                  android:text="@string/wifi"/>
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/gallery"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_folder"
-                  android:drawablePadding="12dp"
-                  android:text="@string/gallery"/>
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/instant"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_video"
-                  android:drawablePadding="12dp"
-                  android:text="@string/instant"/>
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/auto_updates"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_info"
-                  android:drawablePadding="12dp"
-                  android:text="@string/auto_updates"/>
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/compact_mode"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_tune"
-                  android:drawablePadding="12dp"
-                  android:text="@string/compact_mode"/>
-              <com.google.android.material.materialswitch.MaterialSwitch
-                  android:id="@+id/rich_animation"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:drawableStart="@drawable/ic_palette"
-                  android:drawablePadding="12dp"
-                  android:checked="true"
-                  android:text="@string/rich_animation"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_paste" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/auto" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/paste"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wifi" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/wifi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/wifi"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_folder" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/gallery" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/gallery"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_video" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/instant" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/instant"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_info" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/auto_updates" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/auto_updates"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_tune" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/compact_mode" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/compact_mode"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
+                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_palette" app:tint="?attr/colorPrimary"/>
+                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/rich_animation" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:checked="true" android:text="@string/rich_animation"/>
+                </LinearLayout>
               <TextView
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
@@ -403,6 +387,7 @@
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:drawableStart="@drawable/ic_sun"
+                  android:drawableTint="?attr/colorPrimary"
                   android:drawablePadding="12dp"
                   android:text="@string/theme"
                   android:textAppearance="?textAppearanceTitleMedium"/>
@@ -435,6 +420,7 @@
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:drawableStart="@drawable/ic_palette"
+                  android:drawableTint="?attr/colorPrimary"
                   android:drawablePadding="12dp"
                   android:text="@string/color"
                   android:textAppearance="?textAppearanceTitleMedium"/>
@@ -502,6 +488,7 @@
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content"
                   android:drawableStart="@drawable/ic_globe"
+                  android:drawableTint="?attr/colorPrimary"
                   android:drawablePadding="12dp"
                   android:text="@string/lang"
                   android:textAppearance="?textAppearanceTitleMedium"/>
@@ -583,6 +570,7 @@
                   android:layout_height="wrap_content"
                   android:layout_marginTop="8dp"
                   android:drawableStart="@drawable/ic_info"
+                  android:drawableTint="?attr/colorPrimary"
                   android:drawablePadding="12dp"
                   android:text="@string/about_creator_text"
                   android:textAppearance="?textAppearanceBodyMedium"/>
