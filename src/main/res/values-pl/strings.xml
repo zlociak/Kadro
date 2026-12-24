@@ -1,4 +1,4 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
   <string name="code">pl</string>
   <string name="home">Pobieranie</string>
@@ -81,5 +81,5 @@
   <string name="teal">Morski</string>
   <string name="orange">Pomarańczowy</string>
   <string name="slate">Łupkowy</string>
-  <string name="about_engine">Silnik pobierania: Kadro media parser; potwierdzona wersja release: 14</string>
+  <string name="about_engine">Download engine: Kadro media parser; app version: %1$s</string>
 </resources>

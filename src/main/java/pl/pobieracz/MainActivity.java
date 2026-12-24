@@ -132,6 +132,7 @@ public class MainActivity extends AppCompatActivity {
     try {
       android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
       ((TextView) findViewById(R.id.about_version)).setText(getString(R.string.about_version, info.versionName));
+      ((TextView) findViewById(R.id.about_engine)).setText(getString(R.string.about_engine, info.versionName));
     } catch (android.content.pm.PackageManager.NameNotFoundException e) {
       Log.e("Kadro", "Unable to read app version", e);
       findViewById(R.id.about_version).setVisibility(View.GONE);

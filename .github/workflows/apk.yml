@@ -11,9 +11,17 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Set sequential app version
+        run: |
+          APP_VERSION=$(gh api repos/${GITHUB_REPOSITORY}/releases/latest --jq '.tag_name | ltrimstr("v")' 2>/dev/null || echo 18)
+          APP_VERSION=$((APP_VERSION + 1))
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "Building app version $APP_VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: gradle assembleDebug
       - run: |
           cp build/outputs/apk/debug/*.apk Kadro.apk
-          gh release create "v${{ github.run_number }}" Kadro.apk --title "Kadro ${{ github.run_number }}" --notes "Android APK"
+          gh release create "v${APP_VERSION}" Kadro.apk --title "Kadro ${APP_VERSION}" --notes "Android APK"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,4 +1,4 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
   <string name="code">cs</string>
   <string name="home">Download</string>
@@ -81,5 +81,5 @@
   <string name="teal">Teal</string>
   <string name="orange">Orange</string>
   <string name="slate">Slate</string>
-  <string name="about_engine">Download engine: Kadro media parser; release version confirmed: 14</string>
+  <string name="about_engine">Download engine: Kadro media parser; app version: %1$s</string>
 </resources>
