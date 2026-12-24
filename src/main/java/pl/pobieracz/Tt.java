@@ -53,6 +53,9 @@ class Tt {
     return null;
   }
   static JSONObject item(String html) throws Exception {
+    return item(html, "unknown", 0, "unknown");
+  }
+  static JSONObject item(String html, String host, int status, String contentType) throws Exception {
     for (String data : jsonCandidates(html)) {
       try {
         JSONObject root = new JSONObject(data);
@@ -63,7 +66,39 @@ class Tt {
     }
     JSONObject openGraphItem = openGraphItem(html);
     if (openGraphItem != null) return openGraphItem;
-    throw new IllegalStateException("Media item not found");
+    throw new IllegalStateException(diagnostic(html, host, status, contentType));
+  }
+  static String diagnostic(String html, String host, int status, String contentType) {
+    StringBuilder scriptIds = new StringBuilder();
+    Matcher scripts = Pattern.compile("<script\\b[^>]*\\bid\\s*=\\s*['\"]([^'\"]+)['\"][^>]*>",
+        Pattern.CASE_INSENSITIVE).matcher(html);
+    int count = 0;
+    while (scripts.find() && count < 6) {
+      if (count++ > 0) scriptIds.append(',');
+      scriptIds.append(scripts.group(1).replaceAll("[^A-Za-z0-9_-]", ""));
+    }
+    return "TikTok response has no parsed media; HTTP=" + status
+        + " host=" + safeHost(host)
+        + " type=" + safeContentType(contentType)
+        + " chars=" + html.length()
+        + " scriptIds=" + (count == 0 ? "none" : scriptIds)
+        + " universal=" + html.contains("__UNIVERSAL_DATA_FOR_REHYDRATION__")
+        + " sigi=" + html.contains("SIGI_STATE")
+        + " itemStruct=" + html.contains("itemStruct")
+        + " ogVideo=" + (meta(html, "og:video") != null || meta(html, "og:video:secure_url") != null)
+        + " verify=" + (containsIgnoreCase(html, "captcha") || containsIgnoreCase(html, "verify"));
+  }
+  static String safeHost(String host) {
+    return host != null && host.matches("[A-Za-z0-9.-]{1,253}") ? host : "unknown";
+  }
+  static String safeContentType(String contentType) {
+    if (contentType == null) return "unknown";
+    int separator = contentType.indexOf(';');
+    String type = separator < 0 ? contentType : contentType.substring(0, separator);
+    return type.matches("[A-Za-z0-9.+/-]{1,64}") ? type : "unknown";
+  }
+  static boolean containsIgnoreCase(String text, String value) {
+    return Pattern.compile(Pattern.quote(value), Pattern.CASE_INSENSITIVE).matcher(text).find();
   }
   static JSONObject findMediaItem(Object value, int[] budget) throws Exception {
     if (--budget[0] < 0 || value == null) return null;

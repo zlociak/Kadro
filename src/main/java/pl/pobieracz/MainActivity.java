@@ -426,7 +426,7 @@ public class MainActivity extends AppCompatActivity {
       Log.e("Kadro", "Media preparation failed", e);
       String reason = e.getMessage();
       if (reason == null || reason.isEmpty()) reason = e.getClass().getSimpleName();
-      if (reason.length() > 160) reason = reason.substring(0, 160);
+      if (reason.length() > 450) reason = reason.substring(0, 450);
       final String detail = reason;
       runOnUiThread(() -> {
         pendingMedia = null;
@@ -452,6 +452,8 @@ public class MainActivity extends AppCompatActivity {
       c.disconnect();
       throw new IOException("HTTP " + responseCode);
     }
+    String responseHost = c.getURL().getHost();
+    String contentType = c.getContentType();
     ByteArrayOutputStream buf = new ByteArrayOutputStream();
     try (InputStream in = c.getInputStream()) {
       byte[] part = new byte[8192];
@@ -459,7 +461,7 @@ public class MainActivity extends AppCompatActivity {
     } finally {
       c.disconnect();
     }
-    return Tt.item(buf.toString("UTF-8"));
+    return Tt.item(buf.toString("UTF-8"), responseHost, responseCode, contentType);
   }
 
   void startDownload() {
