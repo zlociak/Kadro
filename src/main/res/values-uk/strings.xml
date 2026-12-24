@@ -45,4 +45,19 @@
   <string name="update">Оновити</string>
   <string name="latest">У вас остання версія</string>
   <string name="upfail">Не вдалося оновити</string>
+  <string name="settings_general">Загальні</string>
+  <string name="settings_appearance">Вигляд</string>
+  <string name="settings_info">Про застосунок</string>
+  <string name="about_image_description">Зображення FreeApp: без стеження, реклами та відволікань</string>
+  <string name="about_title">Kadro — просто й без зайвого</string>
+  <string name="about_summary">Зручний спосіб зберігати відео TikTok на пристрої.</string>
+  <string name="about_creator_title">Хто створює Kadro?</string>
+  <string name="about_creator_text">Kadro — незалежний проєкт, який розвиває zlociak.</string>
+  <string name="about_ai_title">Створено за допомогою ШІ</string>
+  <string name="about_ai_text">Інструменти ШІ допомогли з частиною роботи над проєктом. Вони були помічниками, а не самостійними творцями чи розробниками застосунку.</string>
+  <string name="about_privacy_title">Без реклами й аналітики</string>
+  <string name="about_privacy_text">Kadro не показує рекламу та не збирає аналітику. Для завантажень застосунок звертається до сервісів TikTok, а для перевірки оновлень — до GitHub. Завантажуйте лише ті матеріали, які маєте право зберігати.</string>
+  <string name="about_source">Переглянути проєкт на GitHub</string>
+  <string name="about_open_fail">Не вдалося відкрити посилання на проєкт.</string>
+  <string name="about_version">Версія %1$s</string>
 </resources>

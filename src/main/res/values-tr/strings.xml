@@ -45,4 +45,19 @@
   <string name="update">Güncelle</string>
   <string name="latest">En son sürümü kullanıyorsun</string>
   <string name="upfail">Güncelleme başarısız</string>
+  <string name="settings_general">Genel</string>
+  <string name="settings_appearance">Görünüm</string>
+  <string name="settings_info">Hakkında</string>
+  <string name="about_image_description">FreeApp görseli: izleme, reklam ve dikkat dağıtıcı yok</string>
+  <string name="about_title">Kadro, sade ve dikkat dağıtmayan</string>
+  <string name="about_summary">TikTok videolarını cihazına kaydetmenin hafif bir yolu.</string>
+  <string name="about_creator_title">Kadro’yu kim geliştiriyor?</string>
+  <string name="about_creator_text">Kadro, zlociak tarafından sürdürülen bağımsız bir projedir.</string>
+  <string name="about_ai_title">Yapay zekâ desteğiyle geliştirildi</string>
+  <string name="about_ai_text">Projenin bazı bölümlerinde yapay zekâ araçlarından destek alındı. Bu araçlar yardımcı oldu; uygulamayı tek başına oluşturmadı veya sürdürmüyor.</string>
+  <string name="about_privacy_title">Reklam yok. Analiz yok.</string>
+  <string name="about_privacy_text">Kadro reklam göstermez ve analiz verisi toplamaz. İndirmeleri işlemek için TikTok hizmetlerine, güncellemeleri denetlemek için GitHub’a bağlanır. Yalnızca kaydetme izniniz olan içerikleri indirin.</string>
+  <string name="about_source">Projeyi GitHub’da görüntüle</string>
+  <string name="about_open_fail">Proje bağlantısı açılamadı.</string>
+  <string name="about_version">Sürüm %1$s</string>
 </resources>

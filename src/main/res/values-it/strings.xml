@@ -45,4 +45,19 @@
   <string name="update">Aggiorna</string>
   <string name="latest">Hai l’ultima versione</string>
   <string name="upfail">Aggiornamento non riuscito</string>
+  <string name="settings_general">Generali</string>
+  <string name="settings_appearance">Aspetto</string>
+  <string name="settings_info">Informazioni</string>
+  <string name="about_image_description">Grafica FreeApp: niente tracciamento, pubblicità o distrazioni</string>
+  <string name="about_title">Kadro, semplice e senza distrazioni</string>
+  <string name="about_summary">Un modo leggero per salvare i video TikTok sul tuo dispositivo.</string>
+  <string name="about_creator_title">Chi crea Kadro?</string>
+  <string name="about_creator_text">Kadro è un progetto indipendente mantenuto da zlociak.</string>
+  <string name="about_ai_title">Realizzata con il supporto dell’IA</string>
+  <string name="about_ai_text">Gli strumenti di IA hanno aiutato in alcune parti del progetto. Sono stati un supporto: l’app non è stata creata né viene mantenuta autonomamente da un’IA.</string>
+  <string name="about_privacy_title">Niente pubblicità né analisi</string>
+  <string name="about_privacy_text">Kadro non mostra pubblicità e non raccoglie dati analitici. Si collega ai servizi TikTok per i download e a GitHub per controllare gli aggiornamenti. Scarica solo contenuti che hai il permesso di salvare.</string>
+  <string name="about_source">Apri il progetto su GitHub</string>
+  <string name="about_open_fail">Impossibile aprire il link del progetto.</string>
+  <string name="about_version">Versione %1$s</string>
 </resources>

@@ -45,4 +45,19 @@
   <string name="update">Bijwerken</string>
   <string name="latest">Je hebt de nieuwste versie</string>
   <string name="upfail">Bijwerken mislukt</string>
+  <string name="settings_general">Algemeen</string>
+  <string name="settings_appearance">Uiterlijk</string>
+  <string name="settings_info">Over</string>
+  <string name="about_image_description">FreeApp-afbeelding: geen tracking, advertenties of afleiding</string>
+  <string name="about_title">Kadro, eenvoudig en zonder afleiding</string>
+  <string name="about_summary">Een lichte manier om TikTok-video’s op je apparaat op te slaan.</string>
+  <string name="about_creator_title">Wie maakt Kadro?</string>
+  <string name="about_creator_text">Kadro is een onafhankelijk project dat wordt onderhouden door zlociak.</string>
+  <string name="about_ai_title">Gemaakt met hulp van AI</string>
+  <string name="about_ai_text">AI-hulpmiddelen ondersteunden delen van het project. Ze boden hulp; de app is niet zelfstandig door AI gemaakt of wordt niet zelfstandig door AI onderhouden.</string>
+  <string name="about_privacy_title">Geen advertenties. Geen analyse.</string>
+  <string name="about_privacy_text">Kadro toont geen advertenties en verzamelt geen analysegegevens. De app maakt verbinding met TikTok-diensten voor downloads en met GitHub om updates te controleren. Download alleen content die je mag opslaan.</string>
+  <string name="about_source">Bekijk het project op GitHub</string>
+  <string name="about_open_fail">De projectlink kon niet worden geopend.</string>
+  <string name="about_version">Versie %1$s</string>
 </resources>

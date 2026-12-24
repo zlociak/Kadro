@@ -35,8 +35,10 @@
         <Button android:id="@+id/files" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/files" app:icon="@drawable/ic_folder"/>
       </LinearLayout>
     </ScrollView>
-    <ScrollView android:id="@+id/prefs" android:layout_width="match_parent" android:layout_height="match_parent">
-      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <LinearLayout android:id="@+id/prefs" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+      <com.google.android.material.tabs.TabLayout android:id="@+id/settings_tabs" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" app:tabGravity="fill" app:tabMode="fixed" app:tabIndicatorFullWidth="false"/>
+      <ScrollView android:id="@+id/prefs_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:id="@+id/settings_content" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
         <LinearLayout android:id="@+id/welcome" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingVertical="72dp">
           <ImageView android:layout_width="128dp" android:layout_height="128dp" android:src="@drawable/ic"/>
           <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="24dp" android:text="@string/welcome" android:textAppearance="?textAppearanceHeadlineMedium"/>
@@ -95,9 +97,37 @@
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/gallery" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/gallery" android:padding="12dp"/>
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/instant" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/instant" android:padding="12dp"/>
         <Button android:id="@+id/check" style="?materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/check"/>
+        <com.google.android.material.card.MaterialCardView android:id="@+id/c_about" style="@style/Widget.Material3.CardView.Filled" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" app:cardCornerRadius="28dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+            <ImageView android:layout_width="match_parent" android:layout_height="196dp" android:contentDescription="@string/about_image_description" android:scaleType="centerCrop" android:src="@drawable/about_freeapp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/about_title" android:textAppearance="?textAppearanceHeadlineSmall"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/about_summary" android:textAppearance="?textAppearanceBodyLarge"/>
+            <TextView android:id="@+id/about_version" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textAppearance="?textAppearanceLabelLarge"/>
+          </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" app:cardCornerRadius="24dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/about_creator_title" android:textAppearance="?textAppearanceTitleMedium"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/about_creator_text" android:textAppearance="?textAppearanceBodyMedium"/>
+          </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" app:cardCornerRadius="24dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/about_ai_title" android:textAppearance="?textAppearanceTitleMedium"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/about_ai_text" android:textAppearance="?textAppearanceBodyMedium"/>
+          </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" app:cardCornerRadius="24dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/about_privacy_title" android:textAppearance="?textAppearanceTitleMedium"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/about_privacy_text" android:textAppearance="?textAppearanceBodyMedium"/>
+            <Button android:id="@+id/about_source" style="?materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/about_source"/>
+          </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
         <Button android:id="@+id/done" style="?materialButtonStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/done"/>
-      </LinearLayout>
-    </ScrollView>
+        </LinearLayout>
+      </ScrollView>
+    </LinearLayout>
     <ScrollView android:id="@+id/hist" android:layout_width="match_parent" android:layout_height="match_parent">
       <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp"/>
     </ScrollView>

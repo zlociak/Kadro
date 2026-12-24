@@ -16,6 +16,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.textfield.TextInputLayout;
 import android.database.Cursor;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.tabs.TabLayout;
 import java.util.List;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
@@ -49,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
     if (!col.equals("0")) o.setContentBasedSource(Color.parseColor(col));
     DynamicColors.applyToActivityIfAvailable(this, o.build());
     setContentView(R.layout.main);
+    setupSettingsTabs();
     CookieHandler.setDefault(cookies);
     link = findViewById(R.id.link);
     status = findViewById(R.id.status);
@@ -89,6 +91,21 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.go).setOnClickListener(v -> { both = ((Checkable) findViewById(R.id.both)).isChecked(); start(((Checkable) findViewById(R.id.audio)).isChecked()); });
     findViewById(R.id.files).setOnClickListener(v -> startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)));
     findViewById(R.id.check).setOnClickListener(v -> updates(true));
+    findViewById(R.id.about_source).setOnClickListener(v -> {
+      try {
+        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + REPO)));
+      } catch (ActivityNotFoundException e) {
+        Log.e("Kadro", "No app can open the project link", e);
+        toast(R.string.about_open_fail);
+      }
+    });
+    try {
+      android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+      ((TextView) findViewById(R.id.about_version)).setText(getString(R.string.about_version, info.versionName));
+    } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+      Log.e("Kadro", "Unable to read app version", e);
+      findViewById(R.id.about_version).setVisibility(View.GONE);
+    }
     if (b == null) updates(false);
     if (b == null) shared(getIntent());
   }
@@ -120,6 +137,41 @@ public class MainActivity extends AppCompatActivity {
   boolean both;
 
   static final String REPO = "zlociak/Kadro";
+
+  void setupSettingsTabs() {
+    TabLayout tabs = findViewById(R.id.settings_tabs);
+    tabs.addTab(tabs.newTab().setText(R.string.settings_general).setIcon(R.drawable.ic_globe));
+    tabs.addTab(tabs.newTab().setText(R.string.settings_appearance).setIcon(R.drawable.ic_palette));
+    tabs.addTab(tabs.newTab().setText(R.string.settings_info).setIcon(R.drawable.ic_fg));
+    tabs.selectTab(tabs.getTabAt(Math.max(0, Math.min(2, p.getInt("settings_tab", 0)))));
+    tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+      public void onTabSelected(TabLayout.Tab tab) {
+        if (step < 0) {
+          p.edit().putInt("settings_tab", tab.getPosition()).apply();
+          showSettingsPage(tab.getPosition());
+        }
+      }
+      public void onTabUnselected(TabLayout.Tab tab) {}
+      public void onTabReselected(TabLayout.Tab tab) {
+        if (step < 0) findViewById(R.id.prefs_scroll).smoothScrollTo(0, 0);
+      }
+    });
+  }
+
+  void showSettingsPage(int page) {
+    TransitionManager.beginDelayedTransition(findViewById(R.id.settings_content), new MaterialFadeThrough());
+    boolean general = page == 0;
+    boolean appearance = page == 1;
+    boolean info = page == 2;
+    for (int id : new int[]{R.id.c_lang, R.id.auto, R.id.wifi, R.id.gallery, R.id.instant, R.id.check})
+      vis(id, general);
+    for (int id : new int[]{R.id.c_theme, R.id.c_color, R.id.c_icon})
+      vis(id, appearance);
+    vis(R.id.c_about, info);
+    vis(R.id.welcome, false);
+    vis(R.id.done, false);
+    findViewById(R.id.prefs_scroll).smoothScrollTo(0, 0);
+  }
 
   void toast(int text) { runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show()); }
 
@@ -192,14 +244,21 @@ public class MainActivity extends AppCompatActivity {
 
   void vis(int id, boolean on) { findViewById(id).setVisibility(on ? View.VISIBLE : View.GONE); }
   void wizard() {
-    TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialSharedAxis(MaterialSharedAxis.X, true));
+    if (step >= 0)
+      TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialSharedAxis(MaterialSharedAxis.X, true));
     vis(R.id.welcome, step == 0);
-    vis(R.id.c_lang, step < 0 || step == 1);
-    for (int id : new int[]{R.id.c_theme, R.id.c_color, R.id.c_icon}) vis(id, step < 0 || step == 2);
-    for (int id : new int[]{R.id.auto, R.id.wifi, R.id.gallery, R.id.instant, R.id.check}) vis(id, step < 0);
+    vis(R.id.settings_tabs, step < 0);
     vis(R.id.done, step >= 0);
     vis(R.id.nav, step < 0);
     vis(R.id.title, step < 0);
+    if (step < 0) {
+      showSettingsPage(p.getInt("settings_tab", 0));
+    } else {
+      vis(R.id.c_lang, step == 1);
+      for (int id : new int[]{R.id.c_theme, R.id.c_color, R.id.c_icon}) vis(id, step == 2);
+      for (int id : new int[]{R.id.auto, R.id.wifi, R.id.gallery, R.id.instant, R.id.check}) vis(id, step == 2);
+      vis(R.id.c_about, false);
+    }
     ((Button) findViewById(R.id.done)).setText(step < 2 ? R.string.next : R.string.done);
   }
   void icon(String tag) {

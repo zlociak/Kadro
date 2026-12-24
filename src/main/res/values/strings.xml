@@ -45,4 +45,19 @@
   <string name="update">Update</string>
   <string name="latest">You have the latest version</string>
   <string name="upfail">Update failed</string>
+  <string name="settings_general">General</string>
+  <string name="settings_appearance">Appearance</string>
+  <string name="settings_info">About</string>
+  <string name="about_image_description">FreeApp artwork: no tracking, no ads, no distractions</string>
+  <string name="about_title">Kadro, made to stay simple</string>
+  <string name="about_summary">A lightweight way to save TikTok videos to your device.</string>
+  <string name="about_creator_title">Who makes Kadro?</string>
+  <string name="about_creator_text">Kadro is an independent project maintained by zlociak.</string>
+  <string name="about_ai_title">Made with AI assistance</string>
+  <string name="about_ai_text">AI tools helped with parts of the project. They supported the work; they did not create or maintain the app on their own.</string>
+  <string name="about_privacy_title">No ads. No analytics.</string>
+  <string name="about_privacy_text">Kadro has no advertising or analytics. It connects to TikTok services to process downloads and GitHub to check for updates. Download only content you have permission to save.</string>
+  <string name="about_source">View the project on GitHub</string>
+  <string name="about_open_fail">Could not open the project link.</string>
+  <string name="about_version">Version %1$s</string>
 </resources>
