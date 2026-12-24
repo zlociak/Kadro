@@ -478,8 +478,7 @@ public class MainActivity extends AppCompatActivity {
     LinearLayout list = findViewById(R.id.list);
     list.removeAllViews();
     DownloadManager dm = getSystemService(DownloadManager.class);
-    try (Cursor c = dm.query(new DownloadManager.Query()
-        .setSortBy(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP, DownloadManager.Query.ORDER_DESCENDING))) {
+    try (Cursor c = dm.query(new DownloadManager.Query())) {
       while (c.moveToNext()) {
         long id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID));
         String title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
