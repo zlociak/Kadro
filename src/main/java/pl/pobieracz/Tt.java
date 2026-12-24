@@ -13,49 +13,82 @@ class Tt {
     }
     return out;
   }
-  static String json(String html) {
+  static List<String> jsonCandidates(String html) {
+    List<String> candidates = new ArrayList<>();
     for (String id : new String[]{"__UNIVERSAL_DATA_FOR_REHYDRATION__", "SIGI_STATE"}) {
       Matcher m = Pattern.compile("<script\\b(?=[^>]*\\bid\\s*=\\s*['\"]" + id
           + "['\"])[^>]*>(.*?)</script\\s*>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(html);
-      if (m.find()) return m.group(1).replace("\\u002F", "/").replace("\\/", "/");
+      if (m.find()) candidates.add(m.group(1).replace("\\u002F", "/").replace("\\/", "/"));
+    }
+    Matcher scripts = Pattern.compile("<script\\b[^>]*>(.*?)</script\\s*>",
+        Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(html);
+    while (scripts.find()) {
+      String body = scripts.group(1);
+      if (body.contains("__DEFAULT_SCOPE__") || body.contains("\"ItemModule\"")
+          || body.contains("\"itemStruct\"")) candidates.add(body.replace("\\u002F", "/").replace("\\/", "/"));
+      Matcher assignment = Pattern.compile("(?:window\\.)?(?:SIGI_STATE|__UNIVERSAL_DATA_FOR_REHYDRATION__)\\s*=\\s*\\{",
+          Pattern.DOTALL).matcher(body);
+      if (assignment.find()) {
+        int start = body.indexOf('{', assignment.start());
+        String object = jsonObjectAt(body, start);
+        if (object != null) candidates.add(object.replace("\\u002F", "/").replace("\\/", "/"));
+      }
+    }
+    return candidates;
+  }
+  static String jsonObjectAt(String text, int start) {
+    int depth = 0;
+    boolean quoted = false;
+    boolean escaped = false;
+    for (int i = start; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (c == '\\') escaped = true;
+        else if (c == '"') quoted = false;
+      } else if (c == '"') quoted = true;
+      else if (c == '{') depth++;
+      else if (c == '}' && --depth == 0) return text.substring(start, i + 1);
     }
     return null;
   }
   static JSONObject item(String html) throws Exception {
-    String data = json(html);
-    if (data != null) {
+    for (String data : jsonCandidates(html)) {
       try {
         JSONObject root = new JSONObject(data);
-        JSONObject universal = root.optJSONObject("__DEFAULT_SCOPE__");
-        if (universal != null) {
-          JSONObject detail = universal.optJSONObject("webapp.video-detail");
-          if (detail != null) {
-            JSONObject itemInfo = detail.optJSONObject("itemInfo");
-            if (itemInfo != null) {
-              JSONObject struct = itemInfo.optJSONObject("itemStruct");
-              if (hasPlayableMedia(struct)) return struct;
-            }
-          }
-        }
-        JSONObject modules = root.optJSONObject("ItemModule");
-        if (modules != null) {
-          JSONArray names = modules.names();
-          if (names != null) {
-            for (int i = 0; i < names.length(); i++) {
-              JSONObject struct = modules.optJSONObject(names.getString(i));
-              if (struct != null) {
-                JSONObject normalized = normalizeSigi(struct);
-                if (hasPlayableMedia(normalized)) return normalized;
-              }
-            }
-          }
-        }
+        JSONObject struct = findMediaItem(root, new int[]{100000});
+        if (struct != null) return struct;
       } catch (JSONException ignored) {
       }
     }
     JSONObject openGraphItem = openGraphItem(html);
     if (openGraphItem != null) return openGraphItem;
     throw new IllegalStateException("Media item not found");
+  }
+  static JSONObject findMediaItem(Object value, int[] budget) throws Exception {
+    if (--budget[0] < 0 || value == null) return null;
+    if (value instanceof JSONObject) {
+      JSONObject object = (JSONObject) value;
+      if ((object.has("id") || object.has("itemId") || object.has("aweme_id"))
+          && (object.optJSONObject("video") != null || object.optJSONObject("imagePost") != null)) {
+        JSONObject normalized = normalizeItem(object);
+        if (hasPlayableMedia(normalized)) return normalized;
+      }
+      JSONArray keys = object.names();
+      if (keys != null) {
+        for (int i = 0; i < keys.length(); i++) {
+          JSONObject found = findMediaItem(object.opt(keys.getString(i)), budget);
+          if (found != null) return found;
+        }
+      }
+    } else if (value instanceof JSONArray) {
+      JSONArray array = (JSONArray) value;
+      for (int i = 0; i < array.length(); i++) {
+        JSONObject found = findMediaItem(array.opt(i), budget);
+        if (found != null) return found;
+      }
+    }
+    return null;
   }
   static JSONObject openGraphItem(String html) throws Exception {
     String videoUrl = meta(html, "og:video:secure_url");
@@ -98,33 +131,78 @@ class Tt {
         .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">");
   }
   static JSONObject normalizeSigi(JSONObject struct) throws Exception {
+    return normalizeItem(struct);
+  }
+  static JSONObject normalizeItem(JSONObject struct) throws Exception {
     JSONObject out = new JSONObject();
-    out.put("id", struct.optString("id"));
+    String id = struct.optString("id", "");
+    if (id.isEmpty()) id = struct.optString("itemId", "");
+    if (id.isEmpty()) id = struct.optString("aweme_id", "");
+    if (id.isEmpty()) return out;
+    out.put("id", id);
     out.put("desc", struct.optString("desc"));
     JSONObject author = new JSONObject();
-    author.put("uniqueId", struct.optJSONObject("author") != null
-        ? struct.getJSONObject("author").optString("uniqueId")
-        : struct.optString("authorName"));
+    JSONObject authorData = struct.optJSONObject("author");
+    String authorName = authorData != null
+        ? authorData.optString("uniqueId", authorData.optString("uniqueID",
+            authorData.optString("unique_id", authorData.optString("name", authorData.optString("nickname", "")))))
+        : struct.optString("authorName", "");
+    if (authorName.isEmpty()) authorName = struct.optString("authorName", "");
+    author.put("uniqueId", authorName.isEmpty() ? "TikTok" : authorName);
     out.put("author", author);
     JSONObject video = new JSONObject();
     JSONObject videoData = struct.optJSONObject("video");
     if (videoData != null) {
-      JSONObject coverData = videoData.optJSONObject("cover");
-      video.put("cover", coverData != null ? urlValue(coverData) : videoData.optString("cover"));
-      JSONObject playData = videoData.optJSONObject("playAddr");
-      video.put("playAddr", playData != null ? urlValue(playData) : videoData.optString("playAddr"));
-      JSONObject downloadData = videoData.optJSONObject("downloadAddr");
-      video.put("downloadAddr", downloadData != null ? urlValue(downloadData) : videoData.optString("downloadAddr"));
+      String cover = urlField(videoData, "cover", "Cover", "originCover", "origin_cover",
+          "dynamicCover", "dynamic_cover");
+      String playUrl = urlField(videoData, "playAddr", "play_addr", "PlayAddr", "playUrl", "url");
+      String downloadUrl = urlField(videoData, "downloadAddr", "download_addr", "DownloadAddr", "downloadUrl");
+      if (playUrl.isEmpty()) {
+        JSONArray bitrates = videoData.optJSONArray("bitrateInfo");
+        if (bitrates == null) bitrates = videoData.optJSONArray("bitrate_info");
+        if (bitrates != null && bitrates.length() > 0) {
+          JSONObject first = bitrates.optJSONObject(0);
+          if (first != null) playUrl = urlField(first, "PlayAddr", "playAddr", "play_addr", "playUrl");
+        }
+      }
+      video.put("cover", cover);
+      video.put("playAddr", playUrl.isEmpty() ? downloadUrl : playUrl);
+      video.put("downloadAddr", downloadUrl.isEmpty() ? playUrl : downloadUrl);
     }
     out.put("video", video);
     JSONObject music = new JSONObject();
     JSONObject musicData = struct.optJSONObject("music");
     if (musicData != null) {
-      JSONObject playUrl = musicData.optJSONObject("playUrl");
-      music.put("playUrl", playUrl != null ? urlValue(playUrl) : musicData.optString("playUrl"));
+      music.put("playUrl", urlField(musicData, "playUrl", "play_url", "playURL", "PlayUrl",
+          "playAddr", "play_addr"));
     }
     out.put("music", music);
+    JSONObject imagePost = struct.optJSONObject("imagePost");
+    if (imagePost == null) imagePost = struct.optJSONObject("image_post");
+    if (imagePost != null) out.put("imagePost", imagePost);
     return out;
+  }
+  static String urlField(JSONObject object, String... names) {
+    for (String name : names) {
+      Object value = object.opt(name);
+      if (value instanceof String && !((String) value).isEmpty()) return (String) value;
+      if (value instanceof JSONObject) {
+        String url = urlValue((JSONObject) value);
+        if (!url.isEmpty()) return url;
+      }
+      if (value instanceof JSONArray) {
+        JSONArray urls = (JSONArray) value;
+        for (int i = 0; i < urls.length(); i++) {
+          Object item = urls.opt(i);
+          if (item instanceof String && !((String) item).isEmpty()) return (String) item;
+          if (item instanceof JSONObject) {
+            String url = urlValue((JSONObject) item);
+            if (!url.isEmpty()) return url;
+          }
+        }
+      }
+    }
+    return "";
   }
   static String urlValue(JSONObject data) {
     JSONArray urls = data.optJSONArray("UrlList");
