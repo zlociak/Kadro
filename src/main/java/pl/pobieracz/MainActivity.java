@@ -8,6 +8,7 @@ import com.google.android.material.color.DynamicColors;
 import android.view.*;
 import android.widget.*;
 import android.graphics.Color;
+import android.util.Log;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 import com.google.android.material.color.DynamicColorsOptions;
@@ -17,6 +18,7 @@ import android.database.Cursor;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.List;
 import android.content.pm.PackageManager;
+import android.provider.Settings;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import androidx.transition.TransitionManager;
@@ -36,6 +38,7 @@ public class MainActivity extends AppCompatActivity {
   TextView link, status;
   SharedPreferences p;
   int tab = R.id.n_home;
+  File pendingUpdate;
 
   protected void onCreate(Bundle b) {
     p = getSharedPreferences("p", 0);
@@ -92,6 +95,18 @@ public class MainActivity extends AppCompatActivity {
 
   protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("tab", tab); b.putInt("step", step); }
   protected void onNewIntent(Intent i) { super.onNewIntent(i); shared(i); ((BottomNavigationView) findViewById(R.id.nav)).setSelectedItemId(R.id.n_home); }
+  protected void onResume() {
+    super.onResume();
+    if (pendingUpdate == null) return;
+    if (getPackageManager().canRequestPackageInstalls()) {
+      File f = pendingUpdate;
+      pendingUpdate = null;
+      openInstaller(f);
+    } else {
+      pendingUpdate = null;
+      toast(R.string.upfail);
+    }
+  }
   public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f && p.getBoolean("auto", false) && link.length() == 0) paste(); }
 
   void shared(Intent i) { String t = i.getStringExtra(Intent.EXTRA_TEXT); if (t == null) return; link.setText(t); View go = findViewById(R.id.go); if (p.getBoolean("instant", false) && go.isEnabled()) go.post(go::performClick); }
@@ -112,10 +127,25 @@ public class MainActivity extends AppCompatActivity {
     new Thread(() -> {
       try (InputStream in = new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openStream()) {
         JSONObject j = new JSONObject(new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next());
-        int n = Integer.parseInt(j.getString("tag_name").substring(1));
-        String url = j.getJSONArray("assets").getJSONObject(0).getString("browser_download_url");
+        String tag = j.getString("tag_name");
+        if (!tag.matches("v[0-9]+")) throw new IOException("invalid release tag");
+        int n = Integer.parseInt(tag.substring(1));
+        JSONArray assets = j.getJSONArray("assets");
+        String downloadUrl = null;
+        for (int i = 0; i < assets.length(); i++) {
+          JSONObject asset = assets.getJSONObject(i);
+          if ("Kadro.apk".equals(asset.getString("name"))) {
+            downloadUrl = asset.getString("browser_download_url");
+            break;
+          }
+        }
+        if (downloadUrl == null) throw new IOException("APK asset not found");
+        final String url = downloadUrl;
         if (!url.startsWith("https://github.com/" + REPO + "/")) throw new IOException("url");
-        if (100 + n <= getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode()) {
+        android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+        long installedVersion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? info.getLongVersionCode() : info.versionCode;
+        if (100 + n <= installedVersion) {
           if (manual) toast(R.string.latest);
           return;
         }
@@ -125,7 +155,10 @@ public class MainActivity extends AppCompatActivity {
               .setPositiveButton(R.string.update, (d, w) -> install(url))
               .setNegativeButton(android.R.string.cancel, null).show();
         });
-      } catch (Exception e) { if (manual) toast(R.string.upfail); }
+      } catch (Exception e) {
+        Log.e("Kadro", "Update check failed", e);
+        if (manual) toast(R.string.upfail);
+      }
     }).start();
   }
 
@@ -134,13 +167,27 @@ public class MainActivity extends AppCompatActivity {
     new Thread(() -> {
       File f = new File(getCacheDir(), "update.apk");
       try (InputStream in = new URL(url).openStream()) {
-        Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
-        Uri u = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
-        runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW)
-            .setDataAndType(u, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
-      } catch (Exception e) { toast(R.string.upfail); }
+        long bytes = Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        if (bytes == 0) throw new IOException("empty APK");
+        runOnUiThread(() -> openInstaller(f));
+      } catch (Exception e) {
+        Log.e("Kadro", "Update download failed", e);
+        toast(R.string.upfail);
+      }
     }).start();
+  }
+
+  void openInstaller(File f) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+      pendingUpdate = f;
+      startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:" + getPackageName())));
+      return;
+    }
+    Uri u = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+    startActivity(new Intent(Intent.ACTION_VIEW)
+        .setDataAndType(u, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
   }
 
   void vis(int id, boolean on) { findViewById(id).setVisibility(on ? View.VISIBLE : View.GONE); }
