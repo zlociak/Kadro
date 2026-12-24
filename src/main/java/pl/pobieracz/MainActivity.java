@@ -374,8 +374,9 @@ public class MainActivity extends AppCompatActivity {
     try {
       JSONObject item = fetchItem(url);
       pendingMedia = item;
-      String title = item.optString("desc");
-      if (title.isEmpty()) title = item.getJSONObject("author").getString("uniqueId");
+      String titleValue = item.optString("desc");
+      if (titleValue.isEmpty()) titleValue = item.getJSONObject("author").getString("uniqueId");
+      final String title = titleValue;
       JSONObject video = item.optJSONObject("video");
       String cover = video != null ? video.optString("cover") : null;
       runOnUiThread(() -> ((TextView) findViewById(R.id.download_name)).setText(title));
