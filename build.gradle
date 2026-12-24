@@ -3,6 +3,6 @@ android {
   namespace 'pl.pobieracz'
   compileSdk 35
   signingConfigs { debug { storeFile file('kadro.keystore'); storePassword 'kadro123'; keyAlias 'k'; keyPassword 'kadro123' } }
-  defaultConfig { applicationId 'pl.pobieracz'; minSdk 26; targetSdk 35; versionCode(100 + ((System.getenv('GITHUB_RUN_NUMBER') ?: '0') as Integer)); versionName '2.1' }
+  defaultConfig { applicationId 'pl.pobieracz'; minSdk 26; targetSdk 35; versionCode(100 + ((System.getenv('GITHUB_RUN_NUMBER') ?: '0') as Integer)); versionName '14' }
 }
 dependencies { implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22'); implementation 'com.google.android.material:material:1.12.0' }

@@ -1,4 +1,4 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
   <string name="code">pt</string>
   <string name="home">Baixar</string>
@@ -60,4 +60,26 @@
   <string name="about_source">Ver o projeto no GitHub</string>
   <string name="about_open_fail">Não foi possível abrir o link do projeto.</string>
   <string name="about_version">Versão %1$s</string>
+  <string name="home_hint">Paste a TikTok link to continue</string>
+  <string name="continue_download">Continue</string>
+  <string name="download_title">Download</string>
+  <string name="download_preview">Media preview</string>
+  <string name="preparing">Preparing preview…</string>
+  <string name="format">Format</string>
+  <string name="quality">Quality</string>
+  <string name="quality_best">Best available</string>
+  <string name="quality_standard">Standard</string>
+  <string name="downloading">Downloading…</string>
+  <string name="download_now">Download now</string>
+  <string name="remaining">About %1$d sec left</string>
+  <string name="size_unknown">Size: calculating…</string>
+  <string name="auto_updates">Automatic updates</string>
+  <string name="auto_updates_hint">Off by default. Kadro checks for updates only after you enable this option.</string>
+  <string name="compact_mode">Compact interface</string>
+  <string name="rich_animation">Rich animations</string>
+  <string name="purple">Purple</string>
+  <string name="teal">Teal</string>
+  <string name="orange">Orange</string>
+  <string name="slate">Slate</string>
+  <string name="about_engine">Download engine: Kadro media parser; release version confirmed: 14</string>
 </resources>

@@ -8,6 +8,7 @@ A minimalist TikTok downloader for Android, built with Material Design 3.
 - Save videos (usually without a watermark), audio only, or photo slideshows
 - 10 languages: English, Polish, German, Spanish, French, Ukrainian, Italian, Portuguese, Dutch, Turkish
 - Tabbed settings for language, appearance, preferences and app information
+- Separate download screen with format, quality, preview and live progress
 - System, light and dark themes, plus color options (Android 12+)
 - Optional automatic link pasting
 - No ads or analytics: the app talks only to TikTok and its media servers

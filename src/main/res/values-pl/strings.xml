@@ -60,4 +60,26 @@
   <string name="about_source">Zobacz projekt na GitHubie</string>
   <string name="about_open_fail">Nie udało się otworzyć linku do projektu.</string>
   <string name="about_version">Wersja %1$s</string>
+  <string name="home_hint">Wklej link z TikToka, aby przejść dalej</string>
+  <string name="continue_download">Przejdź dalej</string>
+  <string name="download_title">Pobieranie</string>
+  <string name="download_preview">Podgląd materiału</string>
+  <string name="preparing">Przygotowywanie podglądu…</string>
+  <string name="format">Format</string>
+  <string name="quality">Jakość</string>
+  <string name="quality_best">Najlepsza dostępna</string>
+  <string name="quality_standard">Standardowa</string>
+  <string name="downloading">Pobieranie…</string>
+  <string name="download_now">Pobierz teraz</string>
+  <string name="remaining">Pozostało około %1$d s</string>
+  <string name="size_unknown">Rozmiar: obliczanie…</string>
+  <string name="auto_updates">Automatyczne aktualizacje</string>
+  <string name="auto_updates_hint">Domyślnie wyłączone. Kadro sprawdzi aktualizacje dopiero po włączeniu tej opcji.</string>
+  <string name="compact_mode">Kompaktowy interfejs</string>
+  <string name="rich_animation">Rozbudowane animacje</string>
+  <string name="purple">Fioletowy</string>
+  <string name="teal">Morski</string>
+  <string name="orange">Pomarańczowy</string>
+  <string name="slate">Łupkowy</string>
+  <string name="about_engine">Silnik pobierania: Kadro media parser; potwierdzona wersja release: 14</string>
 </resources>
