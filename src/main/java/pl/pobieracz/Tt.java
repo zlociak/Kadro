@@ -77,6 +77,9 @@ class Tt {
       if (count++ > 0) scriptIds.append(',');
       scriptIds.append(scripts.group(1).replaceAll("[^A-Za-z0-9_-]", ""));
     }
+    boolean protectionPage = scriptIds.toString().contains("slardar")
+        || containsIgnoreCase(html, "captcha")
+        || containsIgnoreCase(html, "verify");
     return "TikTok response has no parsed media; HTTP=" + status
         + " host=" + safeHost(host)
         + " type=" + safeContentType(contentType)
@@ -86,7 +89,7 @@ class Tt {
         + " sigi=" + html.contains("SIGI_STATE")
         + " itemStruct=" + html.contains("itemStruct")
         + " ogVideo=" + (meta(html, "og:video") != null || meta(html, "og:video:secure_url") != null)
-        + " verify=" + (containsIgnoreCase(html, "captcha") || containsIgnoreCase(html, "verify"));
+        + " protection=" + protectionPage;
   }
   static String safeHost(String host) {
     return host != null && host.matches("[A-Za-z0-9.-]{1,253}") ? host : "unknown";

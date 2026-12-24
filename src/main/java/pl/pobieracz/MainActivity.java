@@ -23,6 +23,7 @@ import com.google.android.material.tabs.TabLayout;
 import java.util.List;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
+import android.webkit.WebSettings;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import androidx.transition.TransitionManager;
@@ -37,7 +38,7 @@ import java.net.*;
 import org.json.*;
 
 public class MainActivity extends AppCompatActivity {
-  static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  String UA;
   final CookieManager cookies = new CookieManager();
   TextView link, status;
   SharedPreferences p;
@@ -53,6 +54,7 @@ public class MainActivity extends AppCompatActivity {
     p = getSharedPreferences("p", 0);
     AppCompatDelegate.setDefaultNightMode(Integer.parseInt(p.getString("mode", "-1")));
     super.onCreate(b);
+    UA = WebSettings.getDefaultUserAgent(this);
     setupSystemBars();
     String col = p.getString("color", "0");
     DynamicColorsOptions.Builder o = new DynamicColorsOptions.Builder();

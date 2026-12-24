@@ -83,6 +83,6 @@
   <string name="slate">Łupkowy</string>
   <string name="about_engine">Silnik pobierania: parser multimediów Kadro; wersja aplikacji: %1$s</string>
   <string name="preview_unavailable_title">Podgląd niedostępny</string>
-  <string name="preview_unavailable">TikTok nie udostępnił danych filmu (%1$s). Film może być prywatny, ograniczony lub wymagać dostępu. Spróbuj publicznego linku do filmu.</string>
+  <string name="preview_unavailable">TikTok zwrócił stronę bez danych filmu (%1$s). To nie oznacza, że film jest prywatny — żądanie mogło zostać zablokowane albo format strony mógł się zmienić.</string>
   <string name="download_failed">Pobieranie nieudane (kod: %1$d)</string>
 </resources>
