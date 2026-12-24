@@ -153,7 +153,7 @@ public class MainActivity extends AppCompatActivity {
       }
       public void onTabUnselected(TabLayout.Tab tab) {}
       public void onTabReselected(TabLayout.Tab tab) {
-        if (step < 0) findViewById(R.id.prefs_scroll).smoothScrollTo(0, 0);
+        if (step < 0) ((ScrollView) findViewById(R.id.prefs_scroll)).smoothScrollTo(0, 0);
       }
     });
   }
@@ -170,7 +170,7 @@ public class MainActivity extends AppCompatActivity {
     vis(R.id.c_about, info);
     vis(R.id.welcome, false);
     vis(R.id.done, false);
-    findViewById(R.id.prefs_scroll).smoothScrollTo(0, 0);
+    ((ScrollView) findViewById(R.id.prefs_scroll)).smoothScrollTo(0, 0);
   }
 
   void toast(int text) { runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show()); }
