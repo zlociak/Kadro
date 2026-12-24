@@ -20,7 +20,6 @@
   <string name="blue">Blue</string>
   <string name="green">Green</string>
   <string name="pink">Pink</string>
-  <string name="paste">Paste link automatically</string>
   <string name="done">Done</string>
   <string name="bad">Paste a tiktok.com link</string>
   <string name="wait">Searching…</string>
@@ -85,4 +84,18 @@
   <string name="preview_unavailable_title">Preview unavailable</string>
   <string name="preview_unavailable">TikTok returned a page without usable video details (%1$s). This does not mean the video is private; the request may have been blocked or the page format may have changed.</string>
   <string name="download_failed">Download failed (reason %1$d)</string>
+  <string name="paste_button">Paste from clipboard</string>
+  <string name="invalid_removed">Removed text because it is not a TikTok link</string>
+  <string name="undo">Undo</string>
+  <string name="choose_language">Choose language</string>
+  <string name="language_selected">%1$s</string>
+  <string name="download_complete">Ready to use</string>
+  <string name="open_in_files">Open in Files</string>
+  <string name="copy_caption">Copy caption</string>
+  <string name="new_link">Download another link</string>
+  <string name="caption_copied">Caption copied</string>
+  <string name="no_caption">This video has no caption</string>
+  <string name="open_fail">No suitable app could open this file</string>
+  <string name="clipboard_no_link">Clipboard does not contain a TikTok link</string>
+  <string name="pasted">TikTok link pasted</string>
 </resources>

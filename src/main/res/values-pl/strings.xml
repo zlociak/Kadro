@@ -20,7 +20,6 @@
   <string name="blue">Niebieski</string>
   <string name="green">Zielony</string>
   <string name="pink">Różowy</string>
-  <string name="paste">Wklejaj link automatycznie</string>
   <string name="done">Gotowe</string>
   <string name="bad">Wklej link z tiktok.com</string>
   <string name="wait">Szukam…</string>
@@ -85,4 +84,18 @@
   <string name="preview_unavailable_title">Podgląd niedostępny</string>
   <string name="preview_unavailable">TikTok zwrócił stronę bez danych filmu (%1$s). To nie oznacza, że film jest prywatny — żądanie mogło zostać zablokowane albo format strony mógł się zmienić.</string>
   <string name="download_failed">Pobieranie nieudane (kod: %1$d)</string>
+  <string name="paste_button">Wklej ze schowka</string>
+  <string name="invalid_removed">Usunięto tekst, ponieważ nie jest linkiem do TikToka</string>
+  <string name="undo">Cofnij</string>
+  <string name="choose_language">Wybierz język</string>
+  <string name="language_selected">%1$s</string>
+  <string name="download_complete">Plik gotowy</string>
+  <string name="open_in_files">Otwórz w Files</string>
+  <string name="copy_caption">Kopiuj opis</string>
+  <string name="new_link">Pobierz kolejny link</string>
+  <string name="caption_copied">Skopiowano opis filmu</string>
+  <string name="no_caption">Ten film nie ma opisu</string>
+  <string name="open_fail">Nie znaleziono aplikacji do otwarcia tego pliku</string>
+  <string name="clipboard_no_link">Schowek nie zawiera linku do TikToka</string>
+  <string name="pasted">Wklejono link do TikToka</string>
 </resources>

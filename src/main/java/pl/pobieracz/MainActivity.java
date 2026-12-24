@@ -4,6 +4,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.*;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.activity.OnBackPressedCallback;
 import com.google.android.material.color.DynamicColors;
 import android.view.*;
 import android.widget.*;
@@ -24,12 +25,14 @@ import java.util.List;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.webkit.WebSettings;
+import android.view.inputmethod.EditorInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import androidx.transition.TransitionManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.transition.MaterialFadeThrough;
 import com.google.android.material.transition.MaterialSharedAxis;
+import com.google.android.material.snackbar.Snackbar;
 import androidx.core.content.FileProvider;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -49,6 +52,14 @@ public class MainActivity extends AppCompatActivity {
   long activeDownloadId = -1;
   String downloadFormat = "mp4";
   String downloadQuality = "standard";
+  OnBackPressedCallback downloadBackCallback;
+  static final String[] LANGUAGE_TAGS = {"en", "pl", "de", "es", "fr", "uk", "it", "pt", "nl", "tr", "ru", "cs", "ja", "zh", "hi"};
+  static final String[] LANGUAGE_LABELS = {
+      "🇬🇧 English", "🇵🇱 Polski", "🇩🇪 Deutsch", "🇪🇸 Español", "🇫🇷 Français",
+      "🇺🇦 Українська", "🇮🇹 Italiano", "🇵🇹 Português", "🇳🇱 Nederlands", "🇹🇷 Türkçe",
+      "🇷🇺 Русский", "🇨🇿 Čeština", "🇯🇵 日本語", "🇨🇳 中文", "🇮🇳 हिन्दी"
+  };
+  static final String FILES_PACKAGE = "com.google.android.apps.nbu.files";
 
   protected void onCreate(Bundle b) {
     p = getSharedPreferences("p", 0);
@@ -67,15 +78,21 @@ public class MainActivity extends AppCompatActivity {
     link = findViewById(R.id.link);
     status = findViewById(R.id.status);
     ((TextInputLayout) findViewById(R.id.box)).setEndIconOnClickListener(v -> paste());
-    check(R.id.langs, getString(R.string.code));
+    ((android.widget.EditText) link).setOnEditorActionListener((v, actionId, event) -> {
+      boolean enter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+          && event.getAction() == KeyEvent.ACTION_UP;
+      if (actionId == EditorInfo.IME_ACTION_GO || enter) {
+        submitLink();
+        return true;
+      }
+      return false;
+    });
     check(R.id.mode, p.getString("mode", "-1"));
     check(R.id.colors, col);
-    each(R.id.langs, v -> AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags((String) v.getTag())));
+    refreshLanguagePicker();
+    findViewById(R.id.language_picker).setOnClickListener(v -> chooseLanguage());
     each(R.id.mode, v -> { p.edit().putString("mode", (String) v.getTag()).apply(); AppCompatDelegate.setDefaultNightMode(Integer.parseInt((String) v.getTag())); });
     each(R.id.colors, v -> { p.edit().putString("color", (String) v.getTag()).apply(); recreate(); });
-    CompoundButton auto = findViewById(R.id.auto);
-    auto.setChecked(p.getBoolean("auto", false));
-    auto.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("auto", on).apply());
     CompoundButton wifi = findViewById(R.id.wifi);
     wifi.setChecked(p.getBoolean("wifi", false));
     wifi.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("wifi", on).apply());
@@ -118,9 +135,18 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.check).setOnClickListener(v -> updates(true));
     check(R.id.icons, p.getString("icon", "0"));
     each(R.id.icons, v -> { p.edit().putString("icon", (String) v.getTag()).apply(); icon((String) v.getTag()); });
-    findViewById(R.id.go).setOnClickListener(v -> openDownloadScreen());
+    findViewById(R.id.go).setOnClickListener(v -> submitLink());
     findViewById(R.id.download_back).setOnClickListener(v -> closeDownloadScreen());
+    downloadBackCallback = new OnBackPressedCallback(false) {
+      @Override public void handleOnBackPressed() { closeDownloadScreen(); }
+    };
+    getOnBackPressedDispatcher().addCallback(this, downloadBackCallback);
     findViewById(R.id.download_start).setOnClickListener(v -> startDownload());
+    findViewById(R.id.download_open).setOnClickListener(v -> openCompletedFile(false));
+    findViewById(R.id.download_files_open).setOnClickListener(v -> openCompletedFile(true));
+    findViewById(R.id.download_share).setOnClickListener(v -> shareCompletedFile());
+    findViewById(R.id.download_copy_caption).setOnClickListener(v -> copyCaption());
+    findViewById(R.id.download_new).setOnClickListener(v -> startNewLink());
     each(R.id.download_format, v -> { downloadFormat = (String) v.getTag(); });
     check(R.id.download_format, "mp4");
     each(R.id.download_quality, v -> {
@@ -149,9 +175,20 @@ public class MainActivity extends AppCompatActivity {
   }
 
   protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("tab", tab); b.putInt("step", step); }
-  protected void onNewIntent(Intent i) { super.onNewIntent(i); shared(i); ((BottomNavigationView) findViewById(R.id.nav)).setSelectedItemId(R.id.n_home); }
+  protected void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    setIntent(i);
+    shared(i);
+    ((BottomNavigationView) findViewById(R.id.nav)).setSelectedItemId(R.id.n_home);
+    show(R.id.n_home);
+  }
   protected void onResume() {
     super.onResume();
+    if (step < 0 && findViewById(R.id.download_screen).getVisibility() != View.VISIBLE) {
+      findViewById(R.id.nav).setVisibility(View.VISIBLE);
+      findViewById(R.id.title).setVisibility(View.VISIBLE);
+      show(tab);
+    }
     if (pendingUpdate == null) return;
     if (getPackageManager().canRequestPackageInstalls()) {
       File f = pendingUpdate;
@@ -162,18 +199,61 @@ public class MainActivity extends AppCompatActivity {
       toast(R.string.upfail);
     }
   }
-  public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f && p.getBoolean("auto", false) && link.length() == 0) paste(); }
-
   void shared(Intent i) { String t = i.getStringExtra(Intent.EXTRA_TEXT); if (t == null) return; link.setText(t); View go = findViewById(R.id.go); if (p.getBoolean("instant", false) && go.isEnabled()) go.post(go::performClick); }
   void paste() {
     ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip();
-    if (c != null) { String u = String.join(" ", Tt.links(c.getItemAt(0).coerceToText(this).toString())); if (!u.isEmpty()) link.setText(u); }
+    if (c == null || c.getItemCount() == 0) {
+      status.setText(R.string.clipboard_no_link);
+      return;
+    }
+    List<String> urls = Tt.links(c.getItemAt(0).coerceToText(this).toString());
+    if (urls.isEmpty()) {
+      status.setText(R.string.clipboard_no_link);
+      return;
+    }
+    link.setText(urls.get(0));
+    status.setText(R.string.pasted);
   }
   void check(int group, String tag) { View v = findViewById(group).findViewWithTag(tag); if (v != null) ((Checkable) v).setChecked(true); }
   void each(int group, View.OnClickListener l) { ViewGroup g = findViewById(group); for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).setOnClickListener(l); }
   int step = -1;
 
   static final String REPO = "zlociak/Kadro";
+
+  void refreshLanguagePicker() {
+    LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();
+    String tag = locales.isEmpty() ? getString(R.string.code) : locales.get(0).getLanguage();
+    int selected = 0;
+    for (int i = 0; i < LANGUAGE_TAGS.length; i++) {
+      if (LANGUAGE_TAGS[i].equals(tag)) {
+        selected = i;
+        break;
+      }
+    }
+    ((MaterialButton) findViewById(R.id.language_picker))
+        .setText(getString(R.string.language_selected, LANGUAGE_LABELS[selected]));
+  }
+
+  void chooseLanguage() {
+    LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();
+    String tag = locales.isEmpty() ? getString(R.string.code) : locales.get(0).getLanguage();
+    int selected = 0;
+    for (int i = 0; i < LANGUAGE_TAGS.length; i++) {
+      if (LANGUAGE_TAGS[i].equals(tag)) {
+        selected = i;
+        break;
+      }
+    }
+    new MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.lang)
+        .setSingleChoiceItems(LANGUAGE_LABELS, selected, (dialog, which) -> {
+          p.edit().putInt("settings_tab", 1).apply();
+          AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(LANGUAGE_TAGS[which]));
+          dialog.dismiss();
+        })
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
 
   void setupSystemBars() {
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -334,6 +414,10 @@ public class MainActivity extends AppCompatActivity {
     if (p.getBoolean("rich_animation", true))
       TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialFadeThrough());
     tab = id;
+    if (step < 0) {
+      findViewById(R.id.nav).setVisibility(View.VISIBLE);
+      findViewById(R.id.title).setVisibility(View.VISIBLE);
+    }
     findViewById(R.id.download_screen).setVisibility(View.GONE);
     findViewById(R.id.hist).setVisibility(id == R.id.n_hist ? View.VISIBLE : View.GONE);
     if (id == R.id.n_hist) history();
@@ -341,17 +425,35 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.prefs).setVisibility(id == R.id.n_cfg ? View.VISIBLE : View.GONE);
   }
 
-  void openDownloadScreen() {
-    List<String> urls = Tt.links(link.getText().toString());
-    if (urls.isEmpty()) {
+  void submitLink() {
+    String entered = link.getText() == null ? "" : link.getText().toString().trim();
+    if (entered.isEmpty()) {
       status.setText(R.string.bad);
       return;
     }
-    pendingUrl = urls.get(0);
+    List<String> urls = Tt.links(entered);
+    if (urls.isEmpty()) {
+      link.setText("");
+      status.setText("");
+      Snackbar.make(findViewById(R.id.root), R.string.invalid_removed, Snackbar.LENGTH_LONG)
+          .setAction(R.string.undo, v -> link.setText(entered))
+          .show();
+      return;
+    }
+    link.setText(urls.get(0));
+    status.setText("");
+    showDownloadScreen(urls.get(0));
+  }
+
+  void showDownloadScreen(String url) {
+    pendingUrl = url;
     ((TextView) findViewById(R.id.download_name)).setText(R.string.preparing);
     ((TextView) findViewById(R.id.download_error)).setVisibility(View.GONE);
     ((ImageView) findViewById(R.id.download_preview)).setImageResource(R.drawable.ic_bg);
+    findViewById(R.id.download_actions).setVisibility(View.GONE);
+    findViewById(R.id.download_start).setVisibility(View.VISIBLE);
     findViewById(R.id.download_screen).setVisibility(View.VISIBLE);
+    downloadBackCallback.setEnabled(true);
     findViewById(R.id.home).setVisibility(View.GONE);
     findViewById(R.id.nav).setVisibility(View.GONE);
     findViewById(R.id.title).setVisibility(View.GONE);
@@ -364,6 +466,7 @@ public class MainActivity extends AppCompatActivity {
     if (p.getBoolean("rich_animation", true))
       TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialSharedAxis(MaterialSharedAxis.X, false));
     findViewById(R.id.download_screen).setVisibility(View.GONE);
+    if (downloadBackCallback != null) downloadBackCallback.setEnabled(false);
     findViewById(R.id.home).setVisibility(View.VISIBLE);
     findViewById(R.id.nav).setVisibility(View.VISIBLE);
     findViewById(R.id.title).setVisibility(View.VISIBLE);
@@ -375,7 +478,8 @@ public class MainActivity extends AppCompatActivity {
     LinearLayout list = findViewById(R.id.list);
     list.removeAllViews();
     DownloadManager dm = getSystemService(DownloadManager.class);
-    try (Cursor c = dm.query(new DownloadManager.Query())) {
+    try (Cursor c = dm.query(new DownloadManager.Query()
+        .setSortBy(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP, DownloadManager.Query.ORDER_DESCENDING))) {
       while (c.moveToNext()) {
         long id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID));
         String title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
@@ -392,17 +496,107 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void item(DownloadManager dm, long id, String title) {
-    String[] actions = {getString(R.string.open), getString(R.string.share), getString(R.string.del)};
+    String[] actions = {getString(R.string.open), getString(R.string.open_in_files),
+        getString(R.string.share), getString(R.string.del)};
     new MaterialAlertDialogBuilder(this).setTitle(title).setItems(actions, (d, i) -> {
-      if (i == 2) { dm.remove(id); history(); return; }
+      if (i == 3) { dm.remove(id); history(); return; }
       Uri u = dm.getUriForDownloadedFile(id);
       if (u == null) { Toast.makeText(this, R.string.later, Toast.LENGTH_SHORT).show(); return; }
       String type = dm.getMimeTypeForDownloadedFile(id);
-      Intent in = i == 0 ? new Intent(Intent.ACTION_VIEW).setDataAndType(u, type)
-          : new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u);
-      in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-      try { startActivity(Intent.createChooser(in, title)); } catch (ActivityNotFoundException e) { status.setText(e.getMessage()); }
+      if (i == 0 || i == 1) openFile(u, type, i == 1);
+      else shareFile(u, type, title);
     }).show();
+  }
+
+  void openCompletedFile(boolean inFiles) {
+    DownloadManager dm = getSystemService(DownloadManager.class);
+    Uri uri = dm.getUriForDownloadedFile(activeDownloadId);
+    if (uri == null) {
+      toast(R.string.later);
+      return;
+    }
+    openFile(uri, dm.getMimeTypeForDownloadedFile(activeDownloadId), inFiles);
+  }
+
+  void openFile(Uri uri, String mimeType, boolean inFiles) {
+    String type = mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType;
+    Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, type)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    if (inFiles) intent.setPackage(FILES_PACKAGE);
+    if (inFiles) {
+      try {
+        startActivity(intent);
+        return;
+      } catch (ActivityNotFoundException ignored) {
+        intent.setPackage(null);
+      }
+      try {
+        startActivity(Intent.createChooser(intent, getString(R.string.open_in_files)));
+        return;
+      } catch (ActivityNotFoundException e) {
+        Log.e("Kadro", "No app can open downloaded media", e);
+      }
+    } else {
+      try {
+        if (intent.resolveActivity(getPackageManager()) == null) {
+          toast(R.string.open_fail);
+          return;
+        }
+        startActivity(intent);
+        return;
+      } catch (ActivityNotFoundException e) {
+        Log.e("Kadro", "No app can open downloaded media", e);
+      }
+    }
+    if (!isFinishing()) {
+      toast(R.string.open_fail);
+    }
+  }
+
+  void shareCompletedFile() {
+    DownloadManager dm = getSystemService(DownloadManager.class);
+    Uri uri = dm.getUriForDownloadedFile(activeDownloadId);
+    if (uri == null) {
+      toast(R.string.later);
+      return;
+    }
+    shareFile(uri, dm.getMimeTypeForDownloadedFile(activeDownloadId), getString(R.string.download_title));
+  }
+
+  void shareFile(Uri uri, String mimeType, String title) {
+    String type = mimeType == null || mimeType.isEmpty() ? "*/*" : mimeType;
+    Intent intent = new Intent(Intent.ACTION_SEND).setType(type)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    try {
+      startActivity(Intent.createChooser(intent, title));
+    } catch (ActivityNotFoundException e) {
+      Log.e("Kadro", "No app can share downloaded media", e);
+      toast(R.string.open_fail);
+    }
+  }
+
+  void copyCaption() {
+    String caption = pendingMedia == null ? "" : pendingMedia.optString("desc");
+    if (caption.isEmpty()) {
+      toast(R.string.no_caption);
+      return;
+    }
+    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Kadro caption", caption));
+    toast(R.string.caption_copied);
+  }
+
+  void startNewLink() {
+    pendingMedia = null;
+    activeDownloadId = -1;
+    link.setText("");
+    status.setText("");
+    findViewById(R.id.download_actions).setVisibility(View.GONE);
+    findViewById(R.id.download_progress_card).setVisibility(View.GONE);
+    findViewById(R.id.download_start).setVisibility(View.VISIBLE);
+    findViewById(R.id.download_start).setEnabled(true);
+    closeDownloadScreen();
+    link.requestFocus();
   }
 
   void prepareMedia(String url) {
@@ -472,6 +666,7 @@ public class MainActivity extends AppCompatActivity {
       return;
     }
     findViewById(R.id.download_progress_card).setVisibility(View.VISIBLE);
+    findViewById(R.id.download_actions).setVisibility(View.GONE);
     findViewById(R.id.download_start).setEnabled(false);
     ((TextView) findViewById(R.id.download_remaining)).setText(R.string.size_unknown);
     new Thread(() -> {
@@ -568,7 +763,11 @@ public class MainActivity extends AppCompatActivity {
           });
           if (status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_FAILED) {
             runOnUiThread(() -> {
-              findViewById(R.id.download_start).setEnabled(true);
+              findViewById(R.id.download_start).setVisibility(
+                  status == DownloadManager.STATUS_SUCCESSFUL ? View.GONE : View.VISIBLE);
+              findViewById(R.id.download_start).setEnabled(status == DownloadManager.STATUS_FAILED);
+              findViewById(R.id.download_actions).setVisibility(
+                  status == DownloadManager.STATUS_SUCCESSFUL ? View.VISIBLE : View.GONE);
               ((TextView) findViewById(R.id.download_progress_text)).setText(
                   status == DownloadManager.STATUS_SUCCESSFUL ? R.string.ok : R.string.fail);
               if (status == DownloadManager.STATUS_FAILED)

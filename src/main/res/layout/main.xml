@@ -5,14 +5,26 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
-  <TextView
+  <LinearLayout
       android:id="@+id/title"
-      android:layout_width="wrap_content"
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:paddingHorizontal="20dp"
       android:paddingTop="24dp"
-      android:text="Kadro"
-      android:textAppearance="?textAppearanceDisplaySmall"/>
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+    <ImageView
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:contentDescription="Kadro"
+        android:src="@drawable/ic"/>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:text="Kadro"
+        android:textAppearance="?textAppearanceHeadlineMedium"/>
+  </LinearLayout>
   <FrameLayout
       android:layout_width="match_parent"
       android:layout_height="0dp"
@@ -40,8 +52,7 @@
             <ImageView
                 android:layout_width="72dp"
                 android:layout_height="72dp"
-                android:src="@drawable/ic_fg"
-                app:tint="?colorOnPrimaryContainer"/>
+                android:src="@drawable/ic"/>
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -76,7 +87,8 @@
             app:boxCornerRadiusBottomStart="24dp"
             app:boxCornerRadiusBottomEnd="24dp"
             app:endIconMode="custom"
-            app:endIconDrawable="@drawable/ic_paste">
+            app:endIconDrawable="@drawable/ic_paste"
+            app:endIconContentDescription="@string/paste_button">
           <com.google.android.material.textfield.TextInputEditText
               android:id="@+id/link"
               android:layout_width="match_parent"
@@ -261,6 +273,77 @@
             </LinearLayout>
           </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/download_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
+            app:cardCornerRadius="24dp">
+          <LinearLayout
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:padding="12dp">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="8dp"
+                android:text="@string/download_complete"
+                android:textAppearance="?textAppearanceTitleSmall"/>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/download_open"
+                  style="@style/Widget.Material3.Button.TonalButton"
+                  android:layout_width="0dp"
+                  android:layout_height="wrap_content"
+                  android:layout_weight="1"
+                  android:text="@string/open"
+                  app:icon="@drawable/ic_open_file"/>
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/download_files_open"
+                  style="@style/Widget.Material3.Button.TonalButton"
+                  android:layout_width="0dp"
+                  android:layout_height="wrap_content"
+                  android:layout_marginStart="8dp"
+                  android:layout_weight="1"
+                  android:text="@string/open_in_files"
+                  app:icon="@drawable/ic_folder"/>
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/download_share"
+                  style="@style/Widget.Material3.Button.OutlinedButton"
+                  android:layout_width="0dp"
+                  android:layout_height="wrap_content"
+                  android:layout_weight="1"
+                  android:text="@string/share"
+                  app:icon="@drawable/ic_share"/>
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/download_copy_caption"
+                  style="@style/Widget.Material3.Button.OutlinedButton"
+                  android:layout_width="0dp"
+                  android:layout_height="wrap_content"
+                  android:layout_marginStart="8dp"
+                  android:layout_weight="1"
+                  android:text="@string/copy_caption"
+                  app:icon="@drawable/ic_copy"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/download_new"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/new_link"
+                app:icon="@drawable/ic_paste"/>
+          </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
         <Button
             android:id="@+id/download_start"
             style="?materialButtonStyle"
@@ -327,10 +410,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
-                  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_paste" app:tint="?attr/colorPrimary"/>
-                  <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/auto" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/paste"/>
-                </LinearLayout>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
                   <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wifi" app:tint="?attr/colorPrimary"/>
                   <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/wifi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/wifi"/>
@@ -493,34 +572,16 @@
                   android:drawablePadding="12dp"
                   android:text="@string/lang"
                   android:textAppearance="?textAppearanceTitleMedium"/>
-              <HorizontalScrollView
+              <com.google.android.material.button.MaterialButton
+                  android:id="@+id/language_picker"
+                  style="@style/Widget.Material3.Button.OutlinedButton"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:layout_marginTop="8dp"
-                  android:scrollbars="none">
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/langs"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:singleSelection="true"
-                    app:selectionRequired="true">
-                  <com.google.android.material.chip.Chip android:id="@+id/langs0" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="en" android:text="English"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs1" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="pl" android:text="Polski"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs2" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="de" android:text="Deutsch"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs3" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="es" android:text="Español"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs4" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="fr" android:text="Français"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs5" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="uk" android:text="Українська"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs6" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="it" android:text="Italiano"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs7" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="pt" android:text="Português"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs8" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="nl" android:text="Nederlands"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs9" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="tr" android:text="Türkçe"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs10" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="ru" android:text="Русский"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs11" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="cs" android:text="Čeština"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs12" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="ja" android:text="日本語"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs13" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="zh" android:text="中文"/>
-                  <com.google.android.material.chip.Chip android:id="@+id/langs14" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="hi" android:text="हिन्दी"/>
-                </com.google.android.material.chip.ChipGroup>
-              </HorizontalScrollView>
+                  android:text="@string/choose_language"
+                  android:textAlignment="viewStart"
+                  app:icon="@drawable/ic_globe"
+                  app:iconGravity="textStart"/>
             </LinearLayout>
           </com.google.android.material.card.MaterialCardView>
           <com.google.android.material.card.MaterialCardView
