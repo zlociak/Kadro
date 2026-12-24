@@ -203,6 +203,17 @@ class Tt {
           if (first != null) playUrl = urlField(first, "PlayAddr", "playAddr", "play_addr", "playUrl");
         }
       }
+      JSONArray bitrates = videoData.optJSONArray("bitrateInfo");
+      if (bitrates == null) bitrates = videoData.optJSONArray("bitrate_info");
+      if (bitrates != null && bitrates.length() > 1) {
+        JSONObject lowest = bitrates.optJSONObject(bitrates.length() - 1);
+        if (lowest != null) {
+          String lowUrl = urlField(lowest, "PlayAddr", "playAddr", "play_addr", "playUrl");
+          if (!lowUrl.isEmpty()) video.put("low", lowUrl);
+        }
+      } else if (!playUrl.isEmpty()) {
+        video.put("low", playUrl);
+      }
       video.put("cover", cover);
       video.put("playAddr", playUrl.isEmpty() ? downloadUrl : playUrl);
       video.put("downloadAddr", downloadUrl.isEmpty() ? playUrl : downloadUrl);

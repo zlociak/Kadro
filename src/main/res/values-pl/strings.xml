@@ -67,7 +67,8 @@
   <string name="format">Format</string>
   <string name="quality">Jakość</string>
   <string name="quality_best">Najlepsza dostępna</string>
-  <string name="quality_standard">Standardowa</string>
+  <string name="quality_medium">Średnia</string>
+  <string name="quality_low">Najniższa</string>
   <string name="downloading">Pobieranie…</string>
   <string name="download_now">Pobierz teraz</string>
   <string name="remaining">Pozostało około %1$d s</string>

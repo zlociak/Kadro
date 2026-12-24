@@ -63,6 +63,10 @@ public class MainActivity extends AppCompatActivity {
 
   protected void onCreate(Bundle b) {
     p = getSharedPreferences("p", 0);
+    String savedLocale = p.getString("locale", "");
+    if (!savedLocale.isEmpty()) {
+      AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLocale));
+    }
     AppCompatDelegate.setDefaultNightMode(Integer.parseInt(p.getString("mode", "-1")));
     super.onCreate(b);
     UA = WebSettings.getDefaultUserAgent(this);
@@ -151,8 +155,13 @@ public class MainActivity extends AppCompatActivity {
     check(R.id.download_format, "mp4");
     each(R.id.download_quality, v -> {
       downloadQuality = (String) v.getTag();
+      p.edit().putString("download_quality", downloadQuality).apply();
     });
-    check(R.id.download_quality, "standard");
+    downloadQuality = p.getString("download_quality", "medium");
+    if (!"best".equals(downloadQuality) && !"medium".equals(downloadQuality) && !"low".equals(downloadQuality)) {
+      downloadQuality = "medium";
+    }
+    check(R.id.download_quality, downloadQuality);
     findViewById(R.id.files).setOnClickListener(v -> startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)));
     findViewById(R.id.about_source).setOnClickListener(v -> {
       try {
@@ -248,6 +257,7 @@ public class MainActivity extends AppCompatActivity {
         .setTitle(R.string.lang)
         .setSingleChoiceItems(LANGUAGE_LABELS, selected, (dialog, which) -> {
           p.edit().putInt("settings_tab", 1).apply();
+          p.edit().putString("locale", LANGUAGE_TAGS[which]).apply();
           AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(LANGUAGE_TAGS[which]));
           dialog.dismiss();
         })
@@ -682,8 +692,14 @@ public class MainActivity extends AppCompatActivity {
             activeDownloadId = save(a.getJSONObject(i).getJSONObject("imageURL").getJSONArray("urlList").getString(0), name + "_" + (i + 1) + ".jpg");
         } else {
           JSONObject video = pendingMedia.getJSONObject("video");
-          String url = "best".equals(downloadQuality) && video.has("downloadAddr")
-              ? video.getString("downloadAddr") : video.getString("playAddr");
+          String url;
+          if ("best".equals(downloadQuality) && video.has("downloadAddr")) {
+            url = video.getString("downloadAddr");
+          } else if ("low".equals(downloadQuality) && video.has("low")) {
+            url = video.getString("low");
+          } else {
+            url = video.getString("playAddr");
+          }
           activeDownloadId = save(url, name + ".mp4");
         }
         if (activeDownloadId >= 0) monitorDownload(activeDownloadId);
