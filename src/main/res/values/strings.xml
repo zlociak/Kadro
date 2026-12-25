@@ -25,7 +25,7 @@
   <string name="wait">Searching…</string>
   <string name="ok">Download started</string>
   <string name="fail">Could not download. Try again.</string>
-  <string name="hist">History</string>
+  <string name="hist">Files &amp; History</string>
   <string name="open">Open</string>
   <string name="share">Share</string>
   <string name="del">Delete</string>
@@ -124,4 +124,28 @@
   <string name="filter_all">All</string>
   <string name="filter_photos">Photos</string>
   <string name="remaining_min">About %1$d min %2$d sec left</string>
+  <string name="video_mp4">Video (MP4)</string>
+  <string name="audio_mp3">Audio (MP3)</string>
+  <string name="auto_updates_hint_v2">Enabled by default. Checks GitHub Releases quietly once every 24 hours.</string>
+  <string name="autoclean_title">Auto-clean manager</string>
+  <string name="autoclean_desc">Optional. Moves old Kadro downloads to your phone’s Trash (recoverable for 30 days on Android 11+).</string>
+  <string name="autoclean_off">Off</string>
+  <string name="autoclean_7">7 days</string>
+  <string name="autoclean_14">14 days</string>
+  <string name="autoclean_30">30 days</string>
+  <string name="autoclean_60">60 days</string>
+  <string name="autoclean_warn_title">Enable Auto-clean?</string>
+  <string name="autoclean_warn_msg">Files downloaded by Kadro older than %1$d days will be prepared to move to your phone’s Trash — not permanently deleted right away. You’ll still confirm before anything moves.</string>
+  <string name="autoclean_enable">Enable</string>
+  <string name="autoclean_status_off">Auto-clean is currently turned off.</string>
+  <string name="autoclean_none">No downloads older than %1$d days.</string>
+  <string name="autoclean_ready">%1$d files older than %2$d days (%3$s) ready for Trash.</string>
+  <string name="autoclean_now">Clean now (move to Trash)</string>
+  <string name="autoclean_nothing">Nothing to clean right now</string>
+  <string name="moved_to_trash">Moved to Trash</string>
+  <string name="move_to_trash">Move to Trash</string>
+  <string name="trash_manual_hint">On Android 10 or older, please delete files in the Files app.</string>
+  <string name="history_search_hint">Search files or authors…</string>
+  <string name="about_oss_title">Open-source libraries</string>
+  <string name="about_oss_text">Built-in player powered by AndroidX Media3 (ExoPlayer) by Google LLC — Apache License 2.0.\nUI powered by Material Components for Android — Apache License 2.0.</string>
 </resources>

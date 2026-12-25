@@ -25,7 +25,7 @@
   <string name="wait">Recherche…</string>
   <string name="ok">Téléchargement lancé</string>
   <string name="fail">Échec. Réessayez.</string>
-  <string name="hist">Historique</string>
+  <string name="hist">Fichiers et historique</string>
   <string name="open">Ouvrir</string>
   <string name="share">Partager</string>
   <string name="del">Supprimer</string>
@@ -125,4 +125,28 @@
   <string name="filter_all">Tous</string>
   <string name="filter_photos">Photos</string>
   <string name="remaining_min">Environ %1$d min %2$d s</string>
+  <string name="video_mp4">Vidéo (MP4)</string>
+  <string name="audio_mp3">Audio (MP3)</string>
+  <string name="auto_updates_hint_v2">Activé par défaut. Vérifie GitHub Releases toutes les 24 heures.</string>
+  <string name="autoclean_title">Nettoyage automatique</string>
+  <string name="autoclean_desc">Optionnel. Déplace les anciens fichiers dans la Corbeille (récupérables 30 jours sur Android 11+).</string>
+  <string name="autoclean_off">Désactivé</string>
+  <string name="autoclean_7">7 jours</string>
+  <string name="autoclean_14">14 jours</string>
+  <string name="autoclean_30">30 jours</string>
+  <string name="autoclean_60">60 jours</string>
+  <string name="autoclean_warn_title">Activer le nettoyage automatique ?</string>
+  <string name="autoclean_warn_msg">Les fichiers Kadro de plus de %1$d jours seront déplacés vers la Corbeille du téléphone — pas supprimés définitivement.</string>
+  <string name="autoclean_enable">Activer</string>
+  <string name="autoclean_status_off">Le nettoyage automatique est désactivé.</string>
+  <string name="autoclean_none">Aucun fichier de plus de %1$d jours.</string>
+  <string name="autoclean_ready">%1$d fichiers de plus de %2$d jours (%3$s) prêts pour la Corbeille.</string>
+  <string name="autoclean_now">Nettoyer (Corbeille)</string>
+  <string name="autoclean_nothing">Rien à nettoyer</string>
+  <string name="moved_to_trash">Déplacé vers la Corbeille</string>
+  <string name="move_to_trash">Mettre à la Corbeille</string>
+  <string name="trash_manual_hint">Sur Android 10 ou moins, supprimez les fichiers dans Fichiers.</string>
+  <string name="history_search_hint">Rechercher fichiers ou auteurs…</string>
+  <string name="about_oss_title">Bibliothèques open-source</string>
+  <string name="about_oss_text">Lecteur intégré : AndroidX Media3 (ExoPlayer) — Google LLC, licence Apache 2.0.\nInterface : Material Components for Android — licence Apache 2.0.</string>
 </resources>

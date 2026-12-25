@@ -25,7 +25,7 @@
   <string name="wait">Szukam…</string>
   <string name="ok">Pobieranie ruszyło</string>
   <string name="fail">Nie udało się. Spróbuj ponownie.</string>
-  <string name="hist">Historia</string>
+  <string name="hist">Pliki i historia</string>
   <string name="open">Otwórz</string>
   <string name="share">Udostępnij</string>
   <string name="del">Usuń</string>
@@ -124,4 +124,28 @@
   <string name="filter_all">Wszystkie</string>
   <string name="filter_photos">Zdjęcia</string>
   <string name="remaining_min">Pozostało ok. %1$d min %2$d s</string>
+  <string name="video_mp4">Film (MP4)</string>
+  <string name="audio_mp3">Dźwięk (MP3)</string>
+  <string name="auto_updates_hint_v2">Domyślnie włączone. Sprawdza GitHub Releases w tle raz na 24 godziny.</string>
+  <string name="autoclean_title">Menedżer automatycznego sprzątania</string>
+  <string name="autoclean_desc">Opcjonalnie. Przenosi stare pliki Kadro do Kosza w telefonie (do odzyskania przez 30 dni na Androidzie 11+).</string>
+  <string name="autoclean_off">Wyłączone</string>
+  <string name="autoclean_7">7 dni</string>
+  <string name="autoclean_14">14 dni</string>
+  <string name="autoclean_30">30 dni</string>
+  <string name="autoclean_60">60 dni</string>
+  <string name="autoclean_warn_title">Włączyć automatyczne sprzątanie?</string>
+  <string name="autoclean_warn_msg">Pliki pobrane przez Kadro starsze niż %1$d dni zostaną przygotowane do przeniesienia do Kosza w telefonie — NIE zostaną od razu trwale usunięte. System poprosi o potwierdzenie.</string>
+  <string name="autoclean_enable">Włącz</string>
+  <string name="autoclean_status_off">Automatyczne sprzątanie jest wyłączone.</string>
+  <string name="autoclean_none">Brak plików starszych niż %1$d dni.</string>
+  <string name="autoclean_ready">%1$d plików starszych niż %2$d dni (%3$s) gotowych do przeniesienia do Kosza.</string>
+  <string name="autoclean_now">Posprzątaj teraz (do Kosza)</string>
+  <string name="autoclean_nothing">Nie ma nic do posprzątania</string>
+  <string name="moved_to_trash">Przeniesiono do Kosza</string>
+  <string name="move_to_trash">Przenieś do Kosza</string>
+  <string name="trash_manual_hint">Na Androidzie 10 lub starszym usuń pliki w aplikacji Files.</string>
+  <string name="history_search_hint">Szukaj plików lub autorów…</string>
+  <string name="about_oss_title">Biblioteki open-source</string>
+  <string name="about_oss_text">Wbudowany odtwarzacz: AndroidX Media3 (ExoPlayer) — Google LLC, licencja Apache 2.0.\nInterfejs: Material Components for Android — licencja Apache 2.0.</string>
 </resources>

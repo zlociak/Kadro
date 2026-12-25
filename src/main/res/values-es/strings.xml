@@ -25,7 +25,7 @@
   <string name="wait">Buscando…</string>
   <string name="ok">Descarga iniciada</string>
   <string name="fail">No se pudo descargar. Reinténtalo.</string>
-  <string name="hist">Historial</string>
+  <string name="hist">Archivos e historial</string>
   <string name="open">Abrir</string>
   <string name="share">Compartir</string>
   <string name="del">Eliminar</string>
@@ -125,4 +125,28 @@
   <string name="filter_all">Todos</string>
   <string name="filter_photos">Fotos</string>
   <string name="remaining_min">Aprox. %1$d min %2$d s</string>
+  <string name="video_mp4">Video (MP4)</string>
+  <string name="audio_mp3">Audio (MP3)</string>
+  <string name="auto_updates_hint_v2">Activado por defecto. Comprueba GitHub Releases una vez cada 24 horas.</string>
+  <string name="autoclean_title">Limpieza automática</string>
+  <string name="autoclean_desc">Opcional. Mueve los archivos antiguos a la Papelera (recuperables 30 días en Android 11+).</string>
+  <string name="autoclean_off">Desactivado</string>
+  <string name="autoclean_7">7 días</string>
+  <string name="autoclean_14">14 días</string>
+  <string name="autoclean_30">30 días</string>
+  <string name="autoclean_60">60 días</string>
+  <string name="autoclean_warn_title">¿Activar limpieza automática?</string>
+  <string name="autoclean_warn_msg">Los archivos de Kadro con más de %1$d días se moverán a la Papelera del teléfono, no se borrarán permanentemente de inmediato.</string>
+  <string name="autoclean_enable">Activar</string>
+  <string name="autoclean_status_off">La limpieza automática está desactivada.</string>
+  <string name="autoclean_none">No hay archivos con más de %1$d días.</string>
+  <string name="autoclean_ready">%1$d archivos de más de %2$d días (%3$s) listos para la Papelera.</string>
+  <string name="autoclean_now">Limpiar ahora (Papelera)</string>
+  <string name="autoclean_nothing">Nada que limpiar ahora</string>
+  <string name="moved_to_trash">Movido a la Papelera</string>
+  <string name="move_to_trash">Mover a la Papelera</string>
+  <string name="trash_manual_hint">En Android 10 o anterior, elimina archivos en la app Archivos.</string>
+  <string name="history_search_hint">Buscar archivos o autores…</string>
+  <string name="about_oss_title">Bibliotecas de código abierto</string>
+  <string name="about_oss_text">Reproductor integrado: AndroidX Media3 (ExoPlayer) — Google LLC, licencia Apache 2.0.\nInterfaz: Material Components for Android — licencia Apache 2.0.</string>
 </resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<resources>
+  <style name="Theme.App" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="android:windowBackground">#141218</item>
+    <item name="android:windowAnimationStyle">@style/KadroWindowFade</item>
+  </style>
+  <style name="KadroWindowFade" parent="@android:style/Animation.Activity">
+    <item name="android:activityOpenEnterAnimation">@android:anim/fade_in</item>
+    <item name="android:activityOpenExitAnimation">@android:anim/fade_out</item>
+    <item name="android:activityCloseEnterAnimation">@android:anim/fade_in</item>
+    <item name="android:activityCloseExitAnimation">@android:anim/fade_out</item>
+  </style>
+</resources>

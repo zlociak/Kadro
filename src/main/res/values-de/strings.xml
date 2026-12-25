@@ -25,7 +25,7 @@
   <string name="wait">Suche…</string>
   <string name="ok">Download gestartet</string>
   <string name="fail">Fehlgeschlagen. Versuche es erneut.</string>
-  <string name="hist">Verlauf</string>
+  <string name="hist">Dateien &amp; Verlauf</string>
   <string name="open">Öffnen</string>
   <string name="share">Teilen</string>
   <string name="del">Löschen</string>
@@ -125,4 +125,28 @@
   <string name="filter_all">Alle</string>
   <string name="filter_photos">Fotos</string>
   <string name="remaining_min">Noch ca. %1$d Min %2$d Sek</string>
+  <string name="video_mp4">Video (MP4)</string>
+  <string name="audio_mp3">Audio (MP3)</string>
+  <string name="auto_updates_hint_v2">Standardmäßig aktiv. Prüft GitHub Releases einmal alle 24 Stunden.</string>
+  <string name="autoclean_title">Auto-Bereinigung</string>
+  <string name="autoclean_desc">Optional. Verschiebt alte Kadro-Dateien in den Papierkorb (30 Tage wiederherstellbar ab Android 11+).</string>
+  <string name="autoclean_off">Aus</string>
+  <string name="autoclean_7">7 Tage</string>
+  <string name="autoclean_14">14 Tage</string>
+  <string name="autoclean_30">30 Tage</string>
+  <string name="autoclean_60">60 Tage</string>
+  <string name="autoclean_warn_title">Auto-Bereinigung aktivieren?</string>
+  <string name="autoclean_warn_msg">Kadro-Dateien älter als %1$d Tage werden in den Papierkorb verschoben — nicht sofort dauerhaft gelöscht.</string>
+  <string name="autoclean_enable">Aktivieren</string>
+  <string name="autoclean_status_off">Auto-Bereinigung ist ausgeschaltet.</string>
+  <string name="autoclean_none">Keine Dateien älter als %1$d Tage.</string>
+  <string name="autoclean_ready">%1$d Dateien älter als %2$d Tage (%3$s) bereit für den Papierkorb.</string>
+  <string name="autoclean_now">Jetzt aufräumen (Papierkorb)</string>
+  <string name="autoclean_nothing">Nichts aufzuräumen</string>
+  <string name="moved_to_trash">In den Papierkorb verschoben</string>
+  <string name="move_to_trash">In den Papierkorb</string>
+  <string name="trash_manual_hint">Unter Android 10 oder älter bitte in der Files-App löschen.</string>
+  <string name="history_search_hint">Dateien oder Autoren suchen…</string>
+  <string name="about_oss_title">Open-Source-Bibliotheken</string>
+  <string name="about_oss_text">Integrierter Player: AndroidX Media3 (ExoPlayer) — Google LLC, Apache-Lizenz 2.0.\nUI: Material Components for Android — Apache-Lizenz 2.0.</string>
 </resources>

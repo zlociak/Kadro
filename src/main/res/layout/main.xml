@@ -113,36 +113,10 @@
                 android:text="@string/clipboard_use"/>
           </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-        <com.google.android.material.button.MaterialButtonToggleGroup
-            android:id="@+id/home_format"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            app:singleSelection="true"
-            app:selectionRequired="true">
-          <Button
-              android:id="@+id/home_mp4"
-              style="?materialButtonOutlinedStyle"
-              android:layout_width="0dp"
-              android:layout_height="48dp"
-              android:layout_weight="1"
-              android:tag="mp4"
-              android:text="@string/video"
-              app:icon="@drawable/ic_video"/>
-          <Button
-              android:id="@+id/home_mp3"
-              style="?materialButtonOutlinedStyle"
-              android:layout_width="0dp"
-              android:layout_height="48dp"
-              android:layout_weight="1"
-              android:tag="mp3"
-              android:text="@string/audio"
-              app:icon="@drawable/ic_audio"/>
-        </com.google.android.material.button.MaterialButtonToggleGroup>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="18dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
           <com.google.android.material.textfield.TextInputLayout
@@ -308,7 +282,7 @@
               android:layout_height="52dp"
               android:layout_weight="1"
               android:tag="mp4"
-              android:text="@string/video"
+              android:text="@string/video_mp4"
               app:icon="@drawable/ic_video"/>
           <Button
               android:id="@+id/download_mp3"
@@ -317,7 +291,7 @@
               android:layout_height="52dp"
               android:layout_weight="1"
               android:tag="mp3"
-              android:text="@string/audio"
+              android:text="@string/audio_mp3"
               app:icon="@drawable/ic_audio"/>
         </com.google.android.material.button.MaterialButtonToggleGroup>
         <TextView
@@ -493,7 +467,7 @@
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:gravity="center_vertical"
-          android:paddingHorizontal="12dp"
+          android:paddingHorizontal="8dp"
           android:paddingVertical="8dp">
         <com.google.android.material.button.MaterialButton
             android:id="@+id/player_close"
@@ -510,18 +484,43 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:textColor="#FFFFFFFF"
-            android:textAppearance="?textAppearanceTitleMedium"/>
+            android:textAppearance="?textAppearanceTitleSmall"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/player_speed"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="1×"
+            android:textColor="#FFFFFFFF"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/player_repeat"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="∞"
+            android:textColor="#FFFFFFFF"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/player_mute"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="🔊"
+            android:textColor="#FFFFFFFF"/>
       </LinearLayout>
-      <FrameLayout
+      <androidx.media3.ui.PlayerView
+          android:id="@+id/player_view"
           android:layout_width="match_parent"
           android:layout_height="0dp"
-          android:layout_weight="1">
-        <VideoView
-            android:id="@+id/player_video"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"/>
-      </FrameLayout>
+          android:layout_weight="1"
+          app:use_controller="true"
+          app:show_buffering="when_playing"
+          app:resize_mode="fit"/>
     </LinearLayout>
     <LinearLayout
         android:id="@+id/prefs"
@@ -596,7 +595,7 @@
               </LinearLayout>
               <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
                 <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_info" app:tint="?attr/colorPrimary"/>
-                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/auto_updates" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:text="@string/auto_updates"/>
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/auto_updates" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="12dp" android:checked="true" android:text="@string/auto_updates"/>
               </LinearLayout>
               <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical">
                 <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_tune" app:tint="?attr/colorPrimary"/>
@@ -610,7 +609,7 @@
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:layout_marginTop="4dp"
-                  android:text="@string/auto_updates_hint"
+                  android:text="@string/auto_updates_hint_v2"
                   android:textAppearance="?textAppearanceBodySmall"
                   android:alpha="0.72"/>
               <Button
@@ -621,6 +620,70 @@
                   android:layout_marginTop="12dp"
                   android:text="@string/check"
                   app:icon="@drawable/ic_info"/>
+            </LinearLayout>
+          </com.google.android.material.card.MaterialCardView>
+          <com.google.android.material.card.MaterialCardView
+              android:id="@+id/c_autoclean"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:layout_marginTop="12dp"
+              app:cardCornerRadius="28dp"
+              app:strokeWidth="0dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:drawableStart="@drawable/ic_folder"
+                  android:drawableTint="?attr/colorPrimary"
+                  android:drawablePadding="12dp"
+                  android:text="@string/autoclean_title"
+                  android:textAppearance="?textAppearanceTitleMedium"/>
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="4dp"
+                  android:text="@string/autoclean_desc"
+                  android:alpha="0.76"
+                  android:textAppearance="?textAppearanceBodySmall"/>
+              <HorizontalScrollView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="10dp"
+                  android:scrollbars="none">
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/autoclean_days"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:singleLine="true"
+                    app:singleSelection="true"
+                    app:selectionRequired="true">
+                  <com.google.android.material.chip.Chip android:id="@+id/ac_0" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="0" android:checked="true" android:text="@string/autoclean_off"/>
+                  <com.google.android.material.chip.Chip android:id="@+id/ac_7" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="7" android:text="@string/autoclean_7"/>
+                  <com.google.android.material.chip.Chip android:id="@+id/ac_14" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="14" android:text="@string/autoclean_14"/>
+                  <com.google.android.material.chip.Chip android:id="@+id/ac_30" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="30" android:text="@string/autoclean_30"/>
+                  <com.google.android.material.chip.Chip android:id="@+id/ac_60" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="60" android:text="@string/autoclean_60"/>
+                </com.google.android.material.chip.ChipGroup>
+              </HorizontalScrollView>
+              <TextView
+                  android:id="@+id/autoclean_info"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="8dp"
+                  android:alpha="0.82"
+                  android:textAppearance="?textAppearanceBodySmall"/>
+              <Button
+                  android:id="@+id/autoclean_now"
+                  style="@style/Widget.Material3.Button.TonalButton"
+                  android:layout_width="match_parent"
+                  android:layout_height="48dp"
+                  android:layout_marginTop="8dp"
+                  android:visibility="gone"
+                  android:text="@string/autoclean_now"
+                  app:icon="@drawable/ic_clear"/>
             </LinearLayout>
           </com.google.android.material.card.MaterialCardView>
           <com.google.android.material.card.MaterialCardView
@@ -824,6 +887,19 @@
                   android:layout_marginTop="6dp"
                   android:text="@string/about_privacy_text"
                   android:textAppearance="?textAppearanceBodyMedium"/>
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="14dp"
+                  android:text="@string/about_oss_title"
+                  android:textAppearance="?textAppearanceTitleSmall"/>
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="4dp"
+                  android:text="@string/about_oss_text"
+                  android:alpha="0.82"
+                  android:textAppearance="?textAppearanceBodySmall"/>
               <Button
                   android:id="@+id/about_source"
                   style="?materialButtonOutlinedStyle"
@@ -854,6 +930,22 @@
           android:layout_height="wrap_content"
           android:orientation="vertical"
           android:padding="16dp">
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="@string/history_search_hint"
+            app:boxCornerRadiusTopStart="24dp"
+            app:boxCornerRadiusTopEnd="24dp"
+            app:boxCornerRadiusBottomStart="24dp"
+            app:boxCornerRadiusBottomEnd="24dp">
+          <com.google.android.material.textfield.TextInputEditText
+              android:id="@+id/history_search"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:inputType="text"
+              android:maxLines="1"/>
+        </com.google.android.material.textfield.TextInputLayout>
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -878,7 +970,7 @@
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="10dp"
             android:scrollbars="none">
           <com.google.android.material.chip.ChipGroup
               android:id="@+id/history_filter"
@@ -887,35 +979,10 @@
               app:singleLine="true"
               app:singleSelection="true"
               app:selectionRequired="true">
-            <com.google.android.material.chip.Chip
-                android:id="@+id/filter_all"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:tag="all"
-                android:checked="true"
-                android:text="@string/filter_all"/>
-            <com.google.android.material.chip.Chip
-                android:id="@+id/filter_video"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:tag="video"
-                android:text="@string/video"/>
-            <com.google.android.material.chip.Chip
-                android:id="@+id/filter_audio"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:tag="audio"
-                android:text="@string/audio"/>
-            <com.google.android.material.chip.Chip
-                android:id="@+id/filter_photo"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:tag="photo"
-                android:text="@string/filter_photos"/>
+            <com.google.android.material.chip.Chip android:id="@+id/filter_all" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="all" android:checked="true" android:text="@string/filter_all"/>
+            <com.google.android.material.chip.Chip android:id="@+id/filter_video" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="video" android:text="@string/video"/>
+            <com.google.android.material.chip.Chip android:id="@+id/filter_audio" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="audio" android:text="@string/audio"/>
+            <com.google.android.material.chip.Chip android:id="@+id/filter_photo" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:tag="photo" android:text="@string/filter_photos"/>
           </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
         <LinearLayout

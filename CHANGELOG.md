@@ -1,36 +1,32 @@
 # Changelog
 
+## Kadro v1.3-beta
+
+### New Features
+- **Real built-in player (AndroidX Media3 / ExoPlayer):** Replaced the basic `VideoView` prototype with Google's minimalist open-source **ExoPlayer (`media3`)**:
+  - Immediately stops and releases audio/video when exiting, pressing Back, or leaving the app.
+  - Playback speed selector (`0.5×`, `1×`, `1.5×`, `2×`), loop/repeat toggle, and mute button (remembers mute state).
+  - Full open-source attribution added in **Settings → Info**, `README.md`, and `THIRD_PARTY_NOTICES.md`.
+- **Upgraded "Files & History" tab:** Renamed from *History*, redesigned with Material 3 cards showing file type icon, size, date, and status badge — plus a **search bar** to filter by filename or author and a **Move to Trash** option for individual files.
+- **Optional Auto-Clean Manager:** Disabled by default. Lets you pick an interval (`Off` / `7` / `14` / `30` / `60` days), shows how many files and how much space can be freed, warns clearly before enabling, and safely moves old files to the phone's **Trash** (using `MediaStore.createTrashRequest` on Android 11+, recoverable for 30 days) instead of permanently deleting them.
+- **Automatic updates enabled by default:** Checks GitHub Releases quietly once every 24 hours on launch (still toggleable in Settings).
+
+### Fixes & Improvements
+- **Cleaner home screen:** Moved the **Video (MP4) / Audio (MP3)** selector back to the "Continue" download screen as requested.
+- **Fixed language-change black flash:** Replaced the attribute-based `windowBackground` with concrete light/dark Material 3 surface colors and smooth fade window animations.
+
+---
+
 ## Kadro v1.2-beta
 
 ### New Features
-- **Built-in media player:** Play downloaded videos and audio right inside Kadro with playback controls (while keeping the "Open in Files" button).
-- **Upgraded home screen:**
-  - Quick **Video / Audio** format selector directly on the home screen.
-  - **Clipboard banner:** Automatically detects a TikTok link in your clipboard and lets you paste & open it in one tap.
-  - **Recently downloaded** list (top 3 files) right below the link field for instant playback.
-  - Quick clear button in the link input field.
-- **Multi-link queue:** Paste text containing multiple TikTok links to detect and queue them all at once.
-- **History stats & filters:** Shows total downloaded file count and storage used, plus filter chips (`All` / `Video` / `Audio` / `Photos`).
-- **Color swatch previews:** Theme color chips now display actual color circles so you can preview every palette before selecting it.
-
-### Fixes & Improvements
-- **Fixed ETA / remaining time calculation:** Uses smoothed download speed measured only after data begins flowing (instead of dividing by connection startup latency), eliminating unrealistic estimates like "112 sec left" for a 2-second download.
-- **Vertical 9:16 TikTok preview:** Full preview image is now displayed without cropping.
-- **Cleaner UI:** Removed the unused "Cover" button, removed icons from quality chips, and temporarily removed the app icon switcher.
-- **Focused language support:** Kept the 5 most stable languages (English, Polish, Spanish, French, German) and removed incomplete/experimental locales.
+- Built-in media player preview, clipboard link banner, recently downloaded list, multi-link queue, history stats & filters, and color swatch dots.
+- Fixed ETA / remaining time calculation using smoothed download speed after data starts flowing.
+- Vertical 9:16 TikTok preview, removed Cover button and quality chip icons, temporarily removed app icon picker, kept the 5 most stable languages (EN, PL, ES, FR, DE).
 
 ---
 
 ## Kadro v1.1-beta
 
 ### Fixes & Improvements
-- **No-watermark "Best" quality:** Switched from `downloadAddr` (often watermarked) to the highest-bitrate clean stream from `bitrateInfo` with automatic fallback to `playAddr`.
-- **Backup link fallback:** Automatically retries alternate stream URLs if the primary download fails, plus a **Retry download** button.
-- **Carousel progress tracking:** Tracks all photos in slideshow posts (`X / Y`) instead of only monitoring the last image.
-- **True instant download on share:** Starts downloading automatically after metadata loads when enabled.
-- **Dynamic quality labels:** Displays real resolution and estimated file size (e.g. `1080p • 4.2 MB`) and hides quality chips for MP3/slideshows.
-- **Cleaner filenames:** Readable `@author_short-caption` naming.
-- **Dark-mode-safe `#FreeApp` banner:** Replaced the 619 KB static image with a lightweight Material 3 banner card.
-- **Smoother language switching:** Removed redundant `setApplicationLocales` call in `onCreate()` and added fade transitions.
-- **Clear history & status badges:** Added a "Clear history" confirmation dialog and status indicators (`✓`, `⏳`, `✗`) in History.
-- **Better GitHub Actions summaries:** Clear status notes when a release is published or skipped in `apk.yml`.
+- No-watermark "Best" quality using `bitrateInfo`, automatic backup link fallback, carousel `X / Y` progress, true instant download on share, readable `@author_caption` filenames, dark-mode-safe `#FreeApp` banner, and clear history dialog.
