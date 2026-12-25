@@ -162,7 +162,6 @@ public class MainActivity extends AppCompatActivity {
       downloadQuality = "medium";
     }
     check(R.id.download_quality, downloadQuality);
-    findViewById(R.id.files).setOnClickListener(v -> startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)));
     findViewById(R.id.about_source).setOnClickListener(v -> {
       try {
         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + REPO)));
