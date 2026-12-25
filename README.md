@@ -1,135 +1,78 @@
 <div align="center">
 
-<img src="src/main/res/drawable/ic.xml" width="100" height="100" alt="Kadro" />
+<img src="docs/kadro.png" width="96" height="96" alt="Kadro Icon" />
 
-<h1>Kadro</h1>
+# Kadro
 
-<p><strong>Minimalistyczny downloader TikTok dla Androida w stylu Material Design 3.</strong><br/>
-Bez reklam. Bez trackerów. Bez pośredników.</p>
+**A minimalist TikTok downloader for Android, built with Material Design 3.**
 
-<p>
-  <a href="https://github.com/zlociak/Kadro/releases/latest">
-    <img src="https://img.shields.io/github/v/release/zlociak/Kadro?style=for-the-badge&color=6750A4&label=Wersja" alt="Latest Release" />
-  </a>
-  <a href="https://github.com/zlociak/Kadro/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/zlociak/Kadro/apk.yml?style=for-the-badge&color=1E8E3E&label=Build" alt="Build Status" />
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/Licencja-MIT-49454F?style=for-the-badge" alt="License MIT" />
-  </a>
-</p>
+[![Release](https://img.shields.io/github/v/release/zlociak/Kadro?style=for-the-badge&color=6750A4&label=Release)](https://github.com/zlociak/Kadro/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/zlociak/Kadro/apk.yml?style=for-the-badge&color=1E8E3E&label=Build)](https://github.com/zlociak/Kadro/actions)
+[![License](https://img.shields.io/badge/License-MIT-49454F?style=for-the-badge)](LICENSE)
 
-<h3>
-  <a href="https://github.com/zlociak/Kadro/releases/latest">⬇️ Pobierz najnowszy APK</a>
-  &nbsp;•&nbsp;
-  <a href="#-jak-używać">🚀 Jak używać</a>
-  &nbsp;•&nbsp;
-  <a href="#-prywatność">🔒 Prywatność</a>
-</h3>
+[**Download Latest APK**](https://github.com/zlociak/Kadro/releases/latest) · [Features](#features) · [How to use](#how-to-use) · [Languages](#languages)
 
 </div>
 
 ---
 
-## ✨ Najważniejsze funkcje
+## Features
 
-<table>
-  <tr>
-    <td width="50%">
-      <strong>🔗 Udostępnij lub wklej</strong><br/>
-      Wyślij link prosto z TikToka do Kadro albo wklej go ręcznie w aplikacji.
-    </td>
-    <td width="50%">
-      <strong>👀 Podgląd przed pobraniem</strong><br/>
-      Zobacz okładkę i opis materiału, zanim zapiszesz go na telefonie.
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <strong>🎬 Wideo, audio i slajdy</strong><br/>
-      Zapisuj jako <code>MP4</code> (z wyborem jakości), <code>MP3</code> albo pojedyncze zdjęcia z pokazów slajdów.
-    </td>
-    <td>
-      <strong>📊 Postęp na żywo</strong><br/>
-      Śledź procent pobierania, rozmiar pliku i szacowany pozostały czas.
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <strong>📂 Szybkie akcje po pobraniu</strong><br/>
-      Otwórz plik, przejdź do <em>Files by Google</em>, udostępnij lub skopiuj opis jednym dotknięciem.
-    </td>
-    <td>
-      <strong>🕘 Historia i Wi-Fi</strong><br/>
-      Zarządzaj wcześniejszymi pobraniami i opcjonalnie pobieraj tylko przez Wi-Fi.
-    </td>
-  </tr>
-</table>
+| | Feature | Description |
+| :---: | :--- | :--- |
+| 🔗 | **Share or paste** | Send a video directly from TikTok to Kadro, or paste the link manually |
+| 👀 | **Preview first** | Check the cover image and caption before starting a download |
+| 🎬 | **Video & audio** | Save as `MP4` (with quality choice) or extract audio as `MP3` |
+| 🖼️ | **Slideshows** | Download individual photos from TikTok slideshow posts |
+| 📊 | **Live progress** | Real-time percentage, file size, and estimated time left |
+| 📂 | **Quick actions** | Open the file, open in *Files by Google*, share, or copy the caption |
+| 🕘 | **History** | Reopen, share, or delete previous downloads |
+| 📶 | **Wi-Fi only** | Optionally block downloads over mobile data |
+| 🔄 | **Updates** | Check GitHub Releases inside the app (automatic checks are off by default) |
 
----
+## Personalization
 
-## 🎨 Personalizacja
+- **Themes** — System default, light, and dark modes
+- **Dynamic color** — Material You accent colors on Android 12+
+- **App icons** — 3 selectable launcher icons
+- **Layout** — Compact mode and toggleable animations
 
-* **Motywy:** systemowy, jasny oraz ciemny
-* **Kolory akcentu:** dynamiczne kolory Material You (Android 12+)
-* **Ikony aplikacji:** 3 warianty ikony launchera do wyboru
-* **Interfejs:** układ kompaktowy oraz opcjonalne animacje
+## Install
 
----
+1. Download **`Kadro.apk`** from the [Releases](https://github.com/zlociak/Kadro/releases/latest) page.
+2. Open the file on your Android device.
+3. If prompted, allow installing apps from this source.
 
-## 🚀 Jak używać
+## How to use
 
-1. Pobierz `Kadro.apk` z zakładki [**Releases**](https://github.com/zlociak/Kadro/releases/latest) i zainstaluj aplikację *(w razie potrzeby zezwól na instalację z tego źródła)*.
-2. W TikToku kliknij **Udostępnij → Kadro** *(lub skopiuj link i wklej go w aplikacji)*.
-3. Wybierz format (**MP4 / MP3**) oraz jakość, a następnie kliknij **Pobierz**.
+1. In TikTok, tap **Share → Kadro** *(or copy the link and paste it inside the app)*.
+2. Choose **MP4** or **MP3** and pick your preferred quality.
+3. Tap **Download**.
 
-> 📁 **Lokalizacja plików:** domyślnie `Download/Kadro`. Po włączeniu opcji zapisywania do galerii pliki trafiają do podfolderu `Kadro` w katalogach `Movies`, `Music` lub `Pictures`.
+> **Storage:** Files are saved to `Download/Kadro`. With *Save to gallery folders* enabled, they go to the `Kadro` folder inside `Movies`, `Music`, or `Pictures`.
 
----
+## Languages
 
-## 🔒 Prywatność
-
-Kadro **nie zawiera reklam ani analityki**. Aplikacja łączy się wyłącznie z TikTokiem (w celu pobrania multimediów) oraz z GitHubem (sprawdzanie aktualizacji — automatyczne sprawdzanie jest domyślnie wyłączone).
-
----
-
-<details>
-<summary><strong>🌍 Obsługiwane języki</strong></summary>
-
-<br/>
-
-| Status | Języki |
+| Status | Languages |
 | :--- | :--- |
-| ✅ **Kompletne / prawie kompletne** | Angielski (`en`), Polski (`pl`), Ukraiński (`uk`) |
-| 🟡 **Częściowo przetłumaczone** | Niemiecki (`de`), Hiszpański (`es`), Francuski (`fr`), Włoski (`it`), Portugalski (`pt`), Niderlandzki (`nl`), Turecki (`tr`) |
-| ⏳ **Do wyboru (fallback na EN)** | Rosyjski (`ru`), Czeski (`cs`), Japoński (`ja`), Chiński (`zh`), Hindi (`hi`) |
+| ✅ **Complete / nearly complete** | English, Polish, Ukrainian |
+| 🟡 **Partly translated** | German, Spanish, French, Italian, Portuguese, Dutch, Turkish |
+| ⏳ **Selectable (English fallback)** | Russian, Czech, Japanese, Chinese, Hindi |
 
-Chcesz pomóc w tłumaczeniu? Śmiało otwórz Pull Request ze zmianami w `src/main/res/values-*/strings.xml`.
+Pull requests improving translations in `src/main/res/values-*/strings.xml` are welcome.
 
-</details>
+## Privacy & Build
 
-<details>
-<summary><strong>🛠️ Budowanie projektu i bezpieczeństwo podpisu</strong></summary>
+- **No ads, no analytics.** Kadro only connects to TikTok to fetch media and to GitHub to check for updates — no third-party downloader servers are involved.
+- **Automated builds.** Every push triggers `.github/workflows/apk.yml` in GitHub Actions to build and publish `Kadro.apk`.
+- **Signing.** `kadro.keystore` is public so updates install cleanly over previous versions. Only install APKs from this repository's official Releases.
 
-<br/>
+## Disclaimer
 
-* Każdy `push` uruchamia workflow GitHub Actions (`.github/workflows/apk.yml`), który automatycznie buduje i publikuje nowy plik `Kadro.apk`.
-* Pakiet źródłowy: `pl.pobieracz` (`MainActivity.java`, `Tt.java`).
-* Plik `kadro.keystore` jest celowo publiczny, aby kolejne wersje mogły się bezproblemowo aktualizować. **Instaluj APK wyłącznie z oficjalnych Releases tego repozytorium.**
-
-</details>
-
-<details>
-<summary><strong>⚠️ Informacja prawna</strong></summary>
-
-<br/>
-
-Kadro nie jest powiązane z firmą TikTok ani przez nią wspierane. Ze względu na częste zmiany po stronie serwisu pobieranie może okresowo przestać działać do czasu aktualizacji aplikacji. Korzystaj z pobranych treści wyłącznie na własny użytek, szanując prawa twórców oraz regulamin platformy.
-
-</details>
+Kadro is not affiliated with TikTok. TikTok changes its website frequently, so downloading may occasionally break until the app is updated. Please download content for personal use only, respect creators' rights, and follow TikTok's Terms of Service.
 
 ---
 
 <div align="center">
-  <sub>Projekt udostępniany na licencji <a href="LICENSE">MIT</a> • Tworzony przez <strong>zlociak</strong> z pomocą narzędzi AI</sub>
+  <sub>MIT License · Built by <strong>zlociak</strong></sub>
 </div>
