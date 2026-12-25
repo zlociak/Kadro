@@ -111,4 +111,18 @@
   <string name="carousel_done">%1$d photos téléchargées</string>
   <string name="retrying_fallback">Essai du lien de secours…</string>
   <string name="download_retry">Réessayer</string>
+  <string name="clipboard_detected">Lien TikTok détecté dans le presse-papiers</string>
+  <string name="clipboard_use">Ouvrir</string>
+  <string name="clear_input">Effacer le lien</string>
+  <string name="queue_download_all">Tout télécharger</string>
+  <string name="queue_download_all_n">Tout télécharger (%1$d)</string>
+  <string name="queue_started">Ajout des liens à la file…</string>
+  <string name="queue_progress">Préparation de %1$d liens…</string>
+  <string name="queue_done">Ajoutés : %1$d / %2$d</string>
+  <string name="recent_downloads">Téléchargements récents</string>
+  <string name="play_in_app">Lire dans Kadro</string>
+  <string name="history_stats_fmt">%1$d fichiers • %2$s</string>
+  <string name="filter_all">Tous</string>
+  <string name="filter_photos">Photos</string>
+  <string name="remaining_min">Environ %1$d min %2$d s</string>
 </resources>

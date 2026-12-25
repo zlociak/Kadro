@@ -111,4 +111,18 @@
   <string name="carousel_done">%1$d Fotos heruntergeladen</string>
   <string name="retrying_fallback">Backup-Link wird versucht…</string>
   <string name="download_retry">Erneut herunterladen</string>
+  <string name="clipboard_detected">TikTok-Link in der Zwischenablage erkannt</string>
+  <string name="clipboard_use">Öffnen</string>
+  <string name="clear_input">Link löschen</string>
+  <string name="queue_download_all">Alle laden</string>
+  <string name="queue_download_all_n">Alle laden (%1$d)</string>
+  <string name="queue_started">Links werden eingereiht…</string>
+  <string name="queue_progress">%1$d Links werden vorbereitet…</string>
+  <string name="queue_done">Eingereiht: %1$d / %2$d</string>
+  <string name="recent_downloads">Zuletzt geladen</string>
+  <string name="play_in_app">In Kadro abspielen</string>
+  <string name="history_stats_fmt">%1$d Dateien • %2$s</string>
+  <string name="filter_all">Alle</string>
+  <string name="filter_photos">Fotos</string>
+  <string name="remaining_min">Noch ca. %1$d Min %2$d Sek</string>
 </resources>

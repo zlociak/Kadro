@@ -110,4 +110,18 @@
   <string name="carousel_done">Downloaded %1$d photos</string>
   <string name="retrying_fallback">Trying backup link…</string>
   <string name="download_retry">Retry download</string>
+  <string name="clipboard_detected">TikTok link detected in clipboard</string>
+  <string name="clipboard_use">Open</string>
+  <string name="clear_input">Clear link</string>
+  <string name="queue_download_all">Download all</string>
+  <string name="queue_download_all_n">Download all (%1$d links)</string>
+  <string name="queue_started">Adding links to download queue…</string>
+  <string name="queue_progress">Preparing %1$d links…</string>
+  <string name="queue_done">Queued %1$d / %2$d links</string>
+  <string name="recent_downloads">Recently downloaded</string>
+  <string name="play_in_app">Play in Kadro</string>
+  <string name="history_stats_fmt">%1$d files • %2$s</string>
+  <string name="filter_all">All</string>
+  <string name="filter_photos">Photos</string>
+  <string name="remaining_min">About %1$d min %2$d sec left</string>
 </resources>

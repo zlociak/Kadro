@@ -9,6 +9,8 @@ import com.google.android.material.color.DynamicColors;
 import android.view.*;
 import android.widget.*;
 import android.graphics.Color;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
@@ -23,7 +25,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayout;
 import java.util.ArrayList;
 import java.util.List;
-import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.webkit.WebSettings;
 import android.view.inputmethod.EditorInfo;
@@ -51,18 +52,22 @@ public class MainActivity extends AppCompatActivity {
   File pendingUpdate;
   JSONObject pendingMedia;
   String pendingUrl;
+  String detectedClipboardUrl = "";
+  List<String> detectedQueueUrls = new ArrayList<>();
   long activeDownloadId = -1;
   volatile long monitorGeneration = 0;
   String downloadFormat = "mp4";
   String downloadQuality = "medium";
+  String historyFilter = "all";
   boolean autoStartOnReady = false;
   String lastAutoPasted = "";
   OnBackPressedCallback downloadBackCallback;
-  static final String[] LANGUAGE_TAGS = {"en", "pl", "de", "es", "fr", "uk", "it", "pt", "nl", "tr", "ru", "cs", "ja", "zh", "hi"};
+  VideoView playerVideo;
+  MediaController mediaController;
+
+  static final String[] LANGUAGE_TAGS = {"en", "pl", "es", "fr", "de"};
   static final String[] LANGUAGE_LABELS = {
-      "🇬🇧 English", "🇵🇱 Polski", "🇩🇪 Deutsch", "🇪🇸 Español", "🇫🇷 Français",
-      "🇺🇦 Українська", "🇮🇹 Italiano", "🇵🇹 Português", "🇳🇱 Nederlands", "🇹🇷 Türkçe",
-      "🇷🇺 Русский", "🇨🇿 Čeština", "🇯🇵 日本語", "🇨🇳 中文", "🇮🇳 हिन्दी"
+      "🇬🇧 English", "🇵🇱 Polski", "🇪🇸 Español", "🇫🇷 Français", "🇩🇪 Deutsch"
   };
   static final String FILES_PACKAGE = "com.google.android.apps.nbu.files";
   static final String REPO = "zlociak/Kadro";
@@ -83,7 +88,37 @@ public class MainActivity extends AppCompatActivity {
     CookieHandler.setDefault(cookies);
     link = findViewById(R.id.link);
     status = findViewById(R.id.status);
+    playerVideo = findViewById(R.id.player_video);
+    mediaController = new MediaController(this);
+    mediaController.setAnchorView(playerVideo);
+    playerVideo.setMediaController(mediaController);
+    findViewById(R.id.player_close).setOnClickListener(v -> closePlayer());
+
     ((TextInputLayout) findViewById(R.id.box)).setEndIconOnClickListener(v -> paste());
+    findViewById(R.id.link_clear).setOnClickListener(v -> {
+      link.setText("");
+      status.setText("");
+      detectedQueueUrls.clear();
+      vis(R.id.queue_all, false);
+      checkClipboardBanner();
+    });
+    ((android.widget.EditText) link).addTextChangedListener(new TextWatcher() {
+      public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+      public void onTextChanged(CharSequence s, int start, int before, int count) {}
+      public void afterTextChanged(Editable s) {
+        String text = s == null ? "" : s.toString().trim();
+        vis(R.id.link_clear, !text.isEmpty());
+        List<String> urls = Tt.links(text);
+        detectedQueueUrls = urls;
+        if (urls.size() >= 2) {
+          ((MaterialButton) findViewById(R.id.queue_all)).setText(getString(R.string.queue_download_all_n, urls.size()));
+          vis(R.id.queue_all, true);
+        } else {
+          vis(R.id.queue_all, false);
+        }
+        if (!text.isEmpty()) vis(R.id.clipboard_card, false);
+      }
+    });
     ((android.widget.EditText) link).setOnEditorActionListener((v, actionId, event) -> {
       boolean enter = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
           && event.getAction() == KeyEvent.ACTION_UP;
@@ -93,6 +128,16 @@ public class MainActivity extends AppCompatActivity {
       }
       return false;
     });
+    findViewById(R.id.clipboard_action).setOnClickListener(v -> {
+      if (!detectedClipboardUrl.isEmpty()) {
+        link.setText(detectedClipboardUrl);
+        vis(R.id.clipboard_card, false);
+        autoStartOnReady = false;
+        showDownloadScreen(detectedClipboardUrl);
+      }
+    });
+    findViewById(R.id.queue_all).setOnClickListener(v -> startQueueDownload());
+
     check(R.id.mode, p.getString("mode", "-1"));
     check(R.id.colors, col);
     refreshLanguagePicker();
@@ -133,40 +178,56 @@ public class MainActivity extends AppCompatActivity {
     compact.setChecked(p.getBoolean("compact_mode", false));
     compact.setOnCheckedChangeListener((v, on) -> {
       p.edit().putBoolean("compact_mode", on).apply();
-      int heightDp = on ? 180 : 220;
-      ImageView preview = findViewById(R.id.download_preview);
-      preview.getLayoutParams().height = (int) (heightDp * getResources().getDisplayMetrics().density);
-      preview.requestLayout();
+      applyPreviewSize(on);
     });
-    if (compact.isChecked()) {
-      ImageView preview = findViewById(R.id.download_preview);
-      preview.getLayoutParams().height = (int) (180 * getResources().getDisplayMetrics().density);
-    }
+    applyPreviewSize(compact.isChecked());
+
     CompoundButton richAnimation = findViewById(R.id.rich_animation);
     richAnimation.setChecked(p.getBoolean("rich_animation", true));
     richAnimation.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("rich_animation", on).apply());
     findViewById(R.id.check).setOnClickListener(v -> updates(true));
-    check(R.id.icons, p.getString("icon", "0"));
-    each(R.id.icons, v -> { p.edit().putString("icon", (String) v.getTag()).apply(); icon((String) v.getTag()); });
     findViewById(R.id.go).setOnClickListener(v -> submitLink());
     findViewById(R.id.download_back).setOnClickListener(v -> closeDownloadScreen());
     downloadBackCallback = new OnBackPressedCallback(false) {
-      @Override public void handleOnBackPressed() { closeDownloadScreen(); }
+      @Override public void handleOnBackPressed() {
+        if (findViewById(R.id.player_overlay).getVisibility() == View.VISIBLE) {
+          closePlayer();
+        } else {
+          closeDownloadScreen();
+        }
+      }
     };
     getOnBackPressedDispatcher().addCallback(this, downloadBackCallback);
     findViewById(R.id.download_start).setOnClickListener(v -> startDownload());
-    findViewById(R.id.download_cover).setOnClickListener(v -> downloadCover());
+    findViewById(R.id.download_play).setOnClickListener(v -> playCompletedFile());
     findViewById(R.id.download_open).setOnClickListener(v -> openCompletedFile(false));
     findViewById(R.id.download_files_open).setOnClickListener(v -> openCompletedFile(true));
     findViewById(R.id.download_share).setOnClickListener(v -> shareCompletedFile());
     findViewById(R.id.download_copy_caption).setOnClickListener(v -> copyCaption());
     findViewById(R.id.download_new).setOnClickListener(v -> startNewLink());
     findViewById(R.id.history_clear).setOnClickListener(v -> confirmClearHistory());
+
+    each(R.id.history_filter, v -> {
+      historyFilter = (String) v.getTag();
+      history();
+    });
+
+    downloadFormat = p.getString("download_format", "mp4");
+    if (!"mp4".equals(downloadFormat) && !"mp3".equals(downloadFormat)) downloadFormat = "mp4";
+    check(R.id.home_format, downloadFormat);
+    check(R.id.download_format, downloadFormat);
+    each(R.id.home_format, v -> {
+      downloadFormat = (String) v.getTag();
+      p.edit().putString("download_format", downloadFormat).apply();
+      check(R.id.download_format, downloadFormat);
+    });
     each(R.id.download_format, v -> {
       downloadFormat = (String) v.getTag();
+      p.edit().putString("download_format", downloadFormat).apply();
+      check(R.id.home_format, downloadFormat);
       updateQualitySectionVisibility();
     });
-    check(R.id.download_format, "mp4");
+
     each(R.id.download_quality, v -> {
       downloadQuality = (String) v.getTag();
       p.edit().putString("download_quality", downloadQuality).apply();
@@ -196,6 +257,18 @@ public class MainActivity extends AppCompatActivity {
     if (b == null) shared(getIntent());
   }
 
+  void applyPreviewSize(boolean compact) {
+    ImageView preview = findViewById(R.id.download_preview);
+    View card = (View) preview.getParent();
+    float d = getResources().getDisplayMetrics().density;
+    int wDp = compact ? 168 : 210;
+    int hDp = compact ? 298 : 372;
+    ViewGroup.LayoutParams lp = card.getLayoutParams();
+    lp.width = (int) (wDp * d);
+    lp.height = (int) (hDp * d);
+    card.requestLayout();
+  }
+
   protected void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
     b.putInt("tab", tab);
@@ -210,13 +283,21 @@ public class MainActivity extends AppCompatActivity {
     shared(i);
   }
 
+  protected void onPause() {
+    super.onPause();
+    if (playerVideo != null && playerVideo.isPlaying()) playerVideo.pause();
+  }
+
   protected void onResume() {
     super.onResume();
-    if (step < 0 && findViewById(R.id.download_screen).getVisibility() != View.VISIBLE) {
+    if (step < 0 && findViewById(R.id.download_screen).getVisibility() != View.VISIBLE
+        && findViewById(R.id.player_overlay).getVisibility() != View.VISIBLE) {
       findViewById(R.id.nav).setVisibility(View.VISIBLE);
       findViewById(R.id.title).setVisibility(View.VISIBLE);
       show(tab);
       maybeAutoPaste();
+      checkClipboardBanner();
+      refreshRecentDownloads();
     }
     if (pendingUpdate == null) return;
     if (getPackageManager().canRequestPackageInstalls()) {
@@ -229,26 +310,45 @@ public class MainActivity extends AppCompatActivity {
     }
   }
 
+  String readClipboardTikTokUrl() {
+    try {
+      ClipboardManager cm = getSystemService(ClipboardManager.class);
+      if (cm == null) return "";
+      ClipData c = cm.getPrimaryClip();
+      if (c == null || c.getItemCount() == 0) return "";
+      CharSequence seq = c.getItemAt(0).coerceToText(this);
+      if (seq == null) return "";
+      List<String> urls = Tt.links(seq.toString());
+      return urls.isEmpty() ? "" : urls.get(0);
+    } catch (Exception ignored) {
+      return "";
+    }
+  }
+
+  void checkClipboardBanner() {
+    if (tab != R.id.n_home) {
+      vis(R.id.clipboard_card, false);
+      return;
+    }
+    String current = link.getText() == null ? "" : link.getText().toString().trim();
+    if (!current.isEmpty()) {
+      vis(R.id.clipboard_card, false);
+      return;
+    }
+    String found = readClipboardTikTokUrl();
+    detectedClipboardUrl = found;
+    vis(R.id.clipboard_card, !found.isEmpty());
+  }
+
   void maybeAutoPaste() {
     if (!p.getBoolean("auto_paste", false) || tab != R.id.n_home) return;
     String current = link.getText() == null ? "" : link.getText().toString().trim();
     if (!current.isEmpty()) return;
-    try {
-      ClipboardManager cm = getSystemService(ClipboardManager.class);
-      if (cm == null) return;
-      ClipData c = cm.getPrimaryClip();
-      if (c == null || c.getItemCount() == 0) return;
-      CharSequence seq = c.getItemAt(0).coerceToText(this);
-      if (seq == null) return;
-      List<String> urls = Tt.links(seq.toString());
-      if (urls.isEmpty()) return;
-      String found = urls.get(0);
-      if (found.equals(lastAutoPasted)) return;
-      lastAutoPasted = found;
-      link.setText(found);
-      status.setText(R.string.pasted);
-    } catch (Exception ignored) {
-    }
+    String found = readClipboardTikTokUrl();
+    if (found.isEmpty() || found.equals(lastAutoPasted)) return;
+    lastAutoPasted = found;
+    link.setText(found);
+    status.setText(R.string.pasted);
   }
 
   void shared(Intent i) {
@@ -261,29 +361,21 @@ public class MainActivity extends AppCompatActivity {
     }
     link.setText(urls.get(0));
     autoStartOnReady = p.getBoolean("instant", false);
-    if (autoStartOnReady || !urls.get(0).isEmpty()) {
-      if (autoStartOnReady) {
-        showDownloadScreen(urls.get(0));
-      } else {
-        View go = findViewById(R.id.go);
-        if (go.isEnabled()) go.post(go::performClick);
-      }
+    if (autoStartOnReady) {
+      showDownloadScreen(urls.get(0));
+    } else {
+      View go = findViewById(R.id.go);
+      if (go.isEnabled()) go.post(go::performClick);
     }
   }
 
   void paste() {
-    ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip();
-    if (c == null || c.getItemCount() == 0) {
+    String found = readClipboardTikTokUrl();
+    if (found.isEmpty()) {
       status.setText(R.string.clipboard_no_link);
       return;
     }
-    CharSequence seq = c.getItemAt(0).coerceToText(this);
-    List<String> urls = Tt.links(seq == null ? "" : seq.toString());
-    if (urls.isEmpty()) {
-      status.setText(R.string.clipboard_no_link);
-      return;
-    }
-    link.setText(urls.get(0));
+    link.setText(found);
     status.setText(R.string.pasted);
   }
 
@@ -389,7 +481,7 @@ public class MainActivity extends AppCompatActivity {
     boolean appearance = page == 1;
     boolean info = page == 2;
     vis(R.id.general_card, general);
-    for (int id : new int[]{R.id.c_theme, R.id.c_color, R.id.c_icon, R.id.c_lang})
+    for (int id : new int[]{R.id.c_theme, R.id.c_color, R.id.c_lang})
       vis(id, appearance);
     vis(R.id.c_about, info);
     vis(R.id.welcome, false);
@@ -483,18 +575,11 @@ public class MainActivity extends AppCompatActivity {
       showSettingsPage(p.getInt("settings_tab", 0));
     } else {
       vis(R.id.c_lang, step == 1);
-      for (int id : new int[]{R.id.c_theme, R.id.c_color, R.id.c_icon}) vis(id, step == 2);
+      for (int id : new int[]{R.id.c_theme, R.id.c_color}) vis(id, step == 2);
       vis(R.id.general_card, false);
       vis(R.id.c_about, false);
     }
     ((Button) findViewById(R.id.done)).setText(step < 2 ? R.string.next : R.string.done);
-  }
-
-  void icon(String tag) {
-    for (int i = 0; i < 3; i++)
-      getPackageManager().setComponentEnabledSetting(
-          new ComponentName(this, getPackageName() + ".Icon" + i),
-          tag.equals("" + i) ? 1 : 2, PackageManager.DONT_KILL_APP);
   }
 
   String dir(String n) {
@@ -511,9 +596,14 @@ public class MainActivity extends AppCompatActivity {
       findViewById(R.id.title).setVisibility(View.VISIBLE);
     }
     findViewById(R.id.download_screen).setVisibility(View.GONE);
+    findViewById(R.id.player_overlay).setVisibility(View.GONE);
     findViewById(R.id.hist).setVisibility(id == R.id.n_hist ? View.VISIBLE : View.GONE);
     if (id == R.id.n_hist) history();
     findViewById(R.id.home).setVisibility(id == R.id.n_home ? View.VISIBLE : View.GONE);
+    if (id == R.id.n_home) {
+      refreshRecentDownloads();
+      checkClipboardBanner();
+    }
     findViewById(R.id.prefs).setVisibility(id == R.id.n_cfg ? View.VISIBLE : View.GONE);
   }
 
@@ -532,10 +622,62 @@ public class MainActivity extends AppCompatActivity {
           .show();
       return;
     }
+    if (urls.size() >= 2) {
+      detectedQueueUrls = urls;
+      startQueueDownload();
+      return;
+    }
     link.setText(urls.get(0));
     status.setText("");
     autoStartOnReady = false;
     showDownloadScreen(urls.get(0));
+  }
+
+  void startQueueDownload() {
+    final List<String> queue = new ArrayList<>(detectedQueueUrls);
+    if (queue.isEmpty()) return;
+    final String fmt = downloadFormat;
+    final String qual = downloadQuality;
+    toast(R.string.queue_started);
+    vis(R.id.queue_all, false);
+    status.setText(getString(R.string.queue_progress, queue.size()));
+    new Thread(() -> {
+      int queued = 0;
+      for (String u : queue) {
+        try {
+          JSONObject item = fetchItem(u);
+          String baseName = Tt.safeFileName(
+              item.getJSONObject("author").optString("uniqueId", "tiktok"),
+              item.optString("desc", ""),
+              item.optString("id", "video"));
+          if ("mp3".equals(fmt)) {
+            save(item.getJSONObject("music").getString("playUrl"), baseName + ".mp3");
+            queued++;
+          } else if (item.has("imagePost")) {
+            JSONArray a = item.getJSONObject("imagePost").getJSONArray("images");
+            for (int i = 0; i < a.length(); i++) {
+              save(a.getJSONObject(i).getJSONObject("imageURL").getJSONArray("urlList").getString(0),
+                  baseName + "_" + (i + 1) + ".jpg");
+            }
+            queued++;
+          } else {
+            JSONObject video = item.getJSONObject("video");
+            String vUrl = "best".equals(qual) ? video.optString("best", video.optString("playAddr"))
+                : "low".equals(qual) ? video.optString("low", video.optString("playAddr"))
+                : video.optString("playAddr", video.optString("best"));
+            save(vUrl, baseName + ".mp4");
+            queued++;
+          }
+        } catch (Exception e) {
+          Log.e("Kadro", "Queue item failed: " + u, e);
+        }
+      }
+      final int doneCount = queued;
+      runOnUiThread(() -> {
+        status.setText(getString(R.string.queue_done, doneCount, queue.size()));
+        refreshRecentDownloads();
+      });
+    }).start();
   }
 
   void resetQualityChipLabels() {
@@ -555,10 +697,7 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void setChipLabel(int chipId, int baseRes, String resLabel, long sizeBytes) {
-    String base = getString(baseRes);
-    StringBuilder sb = new StringBuilder();
-    if (!resLabel.isEmpty()) sb.append(resLabel);
-    else sb.append(base);
+    StringBuilder sb = new StringBuilder(resLabel.isEmpty() ? getString(baseRes) : resLabel);
     if (sizeBytes > 0) sb.append(" • ").append(android.text.format.Formatter.formatShortFileSize(this, sizeBytes));
     ((Chip) findViewById(chipId)).setText(sb.toString());
   }
@@ -577,7 +716,6 @@ public class MainActivity extends AppCompatActivity {
     ((TextView) findViewById(R.id.download_error)).setVisibility(View.GONE);
     ((ImageView) findViewById(R.id.download_preview)).setImageResource(R.drawable.ic_bg);
     findViewById(R.id.download_actions).setVisibility(View.GONE);
-    findViewById(R.id.download_cover).setVisibility(View.GONE);
     Button startBtn = findViewById(R.id.download_start);
     startBtn.setText(R.string.download_now);
     startBtn.setVisibility(View.VISIBLE);
@@ -602,9 +740,105 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.home).setVisibility(View.VISIBLE);
     findViewById(R.id.nav).setVisibility(View.VISIBLE);
     findViewById(R.id.title).setVisibility(View.VISIBLE);
+    refreshRecentDownloads();
+    checkClipboardBanner();
+  }
+
+  void openInAppPlayer(Uri uri, String title) {
+    if (uri == null) {
+      toast(R.string.later);
+      return;
+    }
+    ((TextView) findViewById(R.id.player_title)).setText(title == null ? "Kadro" : title);
+    findViewById(R.id.player_overlay).setVisibility(View.VISIBLE);
+    findViewById(R.id.nav).setVisibility(View.GONE);
+    findViewById(R.id.title).setVisibility(View.GONE);
+    if (downloadBackCallback != null) downloadBackCallback.setEnabled(true);
+    try {
+      playerVideo.setVideoURI(uri);
+      playerVideo.setOnPreparedListener(mp -> {
+        mp.setLooping(true);
+        playerVideo.start();
+        mediaController.show(2500);
+      });
+      playerVideo.setOnErrorListener((mp, what, extra) -> {
+        closePlayer();
+        toast(R.string.open_fail);
+        return true;
+      });
+    } catch (Exception e) {
+      Log.e("Kadro", "Player failed", e);
+      closePlayer();
+      toast(R.string.open_fail);
+    }
+  }
+
+  void closePlayer() {
+    try { playerVideo.stopPlayback(); } catch (Exception ignored) {}
+    findViewById(R.id.player_overlay).setVisibility(View.GONE);
+    boolean onDownload = findViewById(R.id.download_screen).getVisibility() == View.VISIBLE;
+    if (!onDownload) {
+      findViewById(R.id.nav).setVisibility(View.VISIBLE);
+      findViewById(R.id.title).setVisibility(View.VISIBLE);
+      if (downloadBackCallback != null) downloadBackCallback.setEnabled(false);
+    }
+  }
+
+  void playCompletedFile() {
+    DownloadManager dm = getSystemService(DownloadManager.class);
+    Uri uri = dm.getUriForDownloadedFile(activeDownloadId);
+    if (uri == null) {
+      toast(R.string.later);
+      return;
+    }
+    String mime = dm.getMimeTypeForDownloadedFile(activeDownloadId);
+    if (mime != null && mime.startsWith("image/")) {
+      openFile(uri, mime, false);
+      return;
+    }
+    String title = ((TextView) findViewById(R.id.download_name)).getText().toString();
+    openInAppPlayer(uri, title);
   }
 
   final StringBuffer captions = new StringBuffer();
+
+  void refreshRecentDownloads() {
+    LinearLayout recentList = findViewById(R.id.recent_list);
+    recentList.removeAllViews();
+    DownloadManager dm = getSystemService(DownloadManager.class);
+    int added = 0;
+    try (Cursor c = dm.query(new DownloadManager.Query())) {
+      if (c != null && c.moveToLast()) {
+        do {
+          int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+          if (st != DownloadManager.STATUS_SUCCESSFUL) continue;
+          long id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID));
+          String title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
+          if (title == null) title = "Kadro";
+          Button row = (Button) getLayoutInflater().inflate(R.layout.row, recentList, false);
+          row.setText(title);
+          ((MaterialButton) row).setIconResource(
+              title.endsWith(".mp3") ? R.drawable.ic_audio
+                  : title.endsWith(".mp4") ? R.drawable.ic_play
+                  : R.drawable.ic_image);
+          final String fTitle = title;
+          row.setOnClickListener(v -> {
+            Uri u = dm.getUriForDownloadedFile(id);
+            String mime = dm.getMimeTypeForDownloadedFile(id);
+            if (u != null && mime != null && (mime.startsWith("video/") || mime.startsWith("audio/"))) {
+              openInAppPlayer(u, fTitle);
+            } else {
+              item(dm, id, fTitle);
+            }
+          });
+          recentList.addView(row);
+          added++;
+        } while (added < 3 && c.moveToPrevious());
+      }
+    } catch (Exception ignored) {
+    }
+    vis(R.id.recent_section, added > 0);
+  }
 
   void confirmClearHistory() {
     new MaterialAlertDialogBuilder(this)
@@ -625,6 +859,7 @@ public class MainActivity extends AppCompatActivity {
           }
           toast(R.string.history_cleared);
           history();
+          refreshRecentDownloads();
         })
         .setNegativeButton(android.R.string.cancel, null)
         .show();
@@ -634,29 +869,51 @@ public class MainActivity extends AppCompatActivity {
     LinearLayout list = findViewById(R.id.list);
     list.removeAllViews();
     DownloadManager dm = getSystemService(DownloadManager.class);
-    int count = 0;
+    int totalCount = 0;
+    int shownCount = 0;
+    long totalBytes = 0;
     try (Cursor c = dm.query(new DownloadManager.Query())) {
-      while (c != null && c.moveToNext()) {
-        long id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID));
-        String title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
-        if (title == null) title = "Kadro";
-        int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-        String badge = st == DownloadManager.STATUS_SUCCESSFUL ? "✓ "
-            : st == DownloadManager.STATUS_FAILED ? "✗ " : "⏳ ";
-        Button row = (Button) getLayoutInflater().inflate(R.layout.row, list, false);
-        row.setText(badge + title);
-        ((MaterialButton) row).setIconResource(title.endsWith(".mp3") ? R.drawable.ic_audio : title.endsWith(".mp4") ? R.drawable.ic_video : R.drawable.ic_image);
-        row.setAlpha(0);
-        row.setTranslationY(40);
-        row.animate().alpha(1).translationY(0).setStartDelay(Math.min(count, 10) * 35L);
-        final String finalTitle = title;
-        row.setOnClickListener(v -> item(dm, id, finalTitle));
-        list.addView(row);
-        count++;
+      if (c != null && c.moveToLast()) {
+        do {
+          long id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID));
+          String title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
+          if (title == null) title = "Kadro";
+          int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+          long size = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+          totalCount++;
+          if (size > 0) totalBytes += size;
+
+          boolean isAudio = title.endsWith(".mp3");
+          boolean isVideo = title.endsWith(".mp4");
+          boolean isPhoto = title.endsWith(".jpg") || title.endsWith(".jpeg") || title.endsWith(".png") || title.endsWith(".webp");
+          if ("video".equals(historyFilter) && !isVideo) continue;
+          if ("audio".equals(historyFilter) && !isAudio) continue;
+          if ("photo".equals(historyFilter) && !isPhoto) continue;
+
+          String badge = st == DownloadManager.STATUS_SUCCESSFUL ? "✓ "
+              : st == DownloadManager.STATUS_FAILED ? "✗ " : "⏳ ";
+          Button row = (Button) getLayoutInflater().inflate(R.layout.row, list, false);
+          row.setText(badge + title);
+          ((MaterialButton) row).setIconResource(isAudio ? R.drawable.ic_audio : isVideo ? R.drawable.ic_video : R.drawable.ic_image);
+          row.setAlpha(0);
+          row.setTranslationY(32);
+          row.animate().alpha(1).translationY(0).setStartDelay(Math.min(shownCount, 10) * 30L);
+          final String finalTitle = title;
+          row.setOnClickListener(v -> item(dm, id, finalTitle));
+          list.addView(row);
+          shownCount++;
+        } while (c.moveToPrevious());
       }
     }
-    vis(R.id.history_clear, count > 0);
-    if (count == 0) {
+    TextView stats = findViewById(R.id.history_stats);
+    if (totalCount > 0) {
+      stats.setText(getString(R.string.history_stats_fmt, totalCount,
+          android.text.format.Formatter.formatShortFileSize(this, totalBytes)));
+    } else {
+      stats.setText("");
+    }
+    vis(R.id.history_clear, totalCount > 0);
+    if (shownCount == 0) {
       TextView t = new TextView(this);
       t.setText(R.string.empty);
       t.setPadding(8, 24, 8, 8);
@@ -665,15 +922,25 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void item(DownloadManager dm, long id, String title) {
-    String[] actions = {getString(R.string.open), getString(R.string.open_in_files),
-        getString(R.string.share), getString(R.string.del)};
+    String[] actions = {
+        getString(R.string.play_in_app),
+        getString(R.string.open),
+        getString(R.string.open_in_files),
+        getString(R.string.share),
+        getString(R.string.del)
+    };
     new MaterialAlertDialogBuilder(this).setTitle(title).setItems(actions, (d, i) -> {
-      if (i == 3) { dm.remove(id); history(); return; }
+      if (i == 4) { dm.remove(id); history(); refreshRecentDownloads(); return; }
       Uri u = dm.getUriForDownloadedFile(id);
       if (u == null) { Toast.makeText(this, R.string.later, Toast.LENGTH_SHORT).show(); return; }
       String type = dm.getMimeTypeForDownloadedFile(id);
-      if (i == 0 || i == 1) openFile(u, type, i == 1);
-      else shareFile(u, type, title);
+      if (i == 0 && type != null && (type.startsWith("video/") || type.startsWith("audio/"))) {
+        openInAppPlayer(u, title);
+      } else if (i == 0 || i == 1 || i == 2) {
+        openFile(u, type, i == 2);
+      } else {
+        shareFile(u, type, title);
+      }
     }).show();
   }
 
@@ -753,27 +1020,6 @@ public class MainActivity extends AppCompatActivity {
     toast(R.string.caption_copied);
   }
 
-  void downloadCover() {
-    if (pendingMedia == null) return;
-    JSONObject video = pendingMedia.optJSONObject("video");
-    String cover = video != null ? video.optString("cover", "") : "";
-    if (cover.isEmpty()) {
-      toast(R.string.cover_unavailable);
-      return;
-    }
-    try {
-      String base = Tt.safeFileName(
-          pendingMedia.getJSONObject("author").optString("uniqueId", "tiktok"),
-          pendingMedia.optString("desc", ""),
-          pendingMedia.optString("id", "video"));
-      long id = save(cover, base + "_cover.jpg");
-      if (id >= 0) toast(R.string.download_complete);
-    } catch (Exception e) {
-      Log.e("Kadro", "Cover download failed", e);
-      toast(R.string.cover_unavailable);
-    }
-  }
-
   void startNewLink() {
     pendingMedia = null;
     activeDownloadId = -1;
@@ -804,7 +1050,6 @@ public class MainActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.download_name)).setText(title);
         updateQualityChipLabels(item);
         updateQualitySectionVisibility();
-        vis(R.id.download_cover, !cover.isEmpty());
         findViewById(R.id.download_start).setEnabled(true);
         if (autoStartOnReady) {
           autoStartOnReady = false;
@@ -943,6 +1188,7 @@ public class MainActivity extends AppCompatActivity {
         .addRequestHeader("User-Agent", UA)
         .addRequestHeader("Referer", "https://www.tiktok.com/")
         .setTitle(name)
+        .setDescription("Kadro")
         .setAllowedOverMetered(!p.getBoolean("wifi", false))
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         .setDestinationInExternalPublicDir(dir(name), "Kadro/" + name);
@@ -1000,16 +1246,28 @@ public class MainActivity extends AppCompatActivity {
               anySuccess ? getString(R.string.carousel_done, fDone) : getString(R.string.fail));
           ((TextView) findViewById(R.id.download_remaining)).setText(
               fFailed > 0 ? (fDone + " / " + totalCount) : "");
+          refreshRecentDownloads();
         });
         return;
       }
-      try { Thread.sleep(500); } catch (InterruptedException ignored) { return; }
+      try { Thread.sleep(350); } catch (InterruptedException ignored) { return; }
     }
+  }
+
+  String formatEta(long seconds) {
+    if (seconds < 1) seconds = 1;
+    if (seconds < 60) return getString(R.string.remaining, seconds);
+    long mins = seconds / 60;
+    long rem = seconds % 60;
+    return getString(R.string.remaining_min, mins, rem);
   }
 
   void monitorSingleWithFallback(long gen, long id, String fileName, List<String> fallbacks, int fallbackIndex) {
     DownloadManager dm = getSystemService(DownloadManager.class);
-    long started = SystemClock.elapsedRealtime();
+    long lastTime = 0;
+    long lastBytes = 0;
+    double smoothedBps = 0; // bytes per second (exponential moving average)
+
     while (monitorGeneration == gen && activeDownloadId == id) {
       try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
         if (c != null && c.moveToFirst()) {
@@ -1019,9 +1277,34 @@ public class MainActivity extends AppCompatActivity {
           long reason = st == DownloadManager.STATUS_FAILED
               ? c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) : 0;
           int progress = total > 0 ? (int) ((downloaded * 100L) / total) : -1;
-          long elapsed = SystemClock.elapsedRealtime() - started;
-          long remainingMillis = downloaded > 0 && total > downloaded && elapsed > 0
-              ? (long) ((total - downloaded) * elapsed / downloaded) : -1;
+
+          // Compute accurate ETA only after data is actually flowing (ignores connection startup lag).
+          long now = SystemClock.elapsedRealtime();
+          long etaSeconds = -1;
+          if (downloaded > 0) {
+            if (lastTime == 0) {
+              lastTime = now;
+              lastBytes = downloaded;
+            } else {
+              long dt = now - lastTime;
+              long db = downloaded - lastBytes;
+              if (dt >= 250 && db > 0) {
+                double instantBps = (db * 1000.0) / dt;
+                smoothedBps = smoothedBps <= 0 ? instantBps : (smoothedBps * 0.4 + instantBps * 0.6);
+                lastTime = now;
+                lastBytes = downloaded;
+              }
+            }
+            boolean enoughData = downloaded >= 65536 || progress >= 5;
+            if (enoughData && smoothedBps > 1024 && total > downloaded) {
+              double sec = (total - downloaded) / smoothedBps;
+              if (sec > 0 && sec < 3600) {
+                etaSeconds = (long) Math.ceil(sec);
+              }
+            }
+          }
+          final long fEta = etaSeconds;
+
           runOnUiThread(() -> {
             com.google.android.material.progressindicator.LinearProgressIndicator bar =
                 findViewById(R.id.download_progress);
@@ -1037,7 +1320,7 @@ public class MainActivity extends AppCompatActivity {
                 : downloadedText;
             ((TextView) findViewById(R.id.download_progress_text)).setText(sizeText);
             TextView remaining = findViewById(R.id.download_remaining);
-            if (remainingMillis >= 0) remaining.setText(getString(R.string.remaining, remainingMillis / 1000));
+            if (fEta >= 0) remaining.setText(formatEta(fEta));
             else remaining.setText(R.string.size_unknown);
           });
           if (st == DownloadManager.STATUS_FAILED && fallbackIndex < fallbacks.size()) {
@@ -1061,7 +1344,10 @@ public class MainActivity extends AppCompatActivity {
               startBtn.setEnabled(!ok);
               findViewById(R.id.download_actions).setVisibility(ok ? View.VISIBLE : View.GONE);
               ((TextView) findViewById(R.id.download_progress_text)).setText(ok ? R.string.ok : R.string.fail);
-              if (!ok) {
+              if (ok) {
+                ((TextView) findViewById(R.id.download_remaining)).setText("");
+                refreshRecentDownloads();
+              } else {
                 ((TextView) findViewById(R.id.download_remaining)).setText(getString(R.string.download_failed, reason));
               }
             });
@@ -1069,7 +1355,7 @@ public class MainActivity extends AppCompatActivity {
           }
         }
       }
-      try { Thread.sleep(500); } catch (InterruptedException ignored) { return; }
+      try { Thread.sleep(300); } catch (InterruptedException ignored) { return; }
     }
   }
 }

@@ -110,4 +110,18 @@
   <string name="carousel_done">Pobrano zdjęć: %1$d</string>
   <string name="retrying_fallback">Próba z zapasowego linku…</string>
   <string name="download_retry">Ponów pobieranie</string>
+  <string name="clipboard_detected">Wykryto link do TikToka w schowku</string>
+  <string name="clipboard_use">Otwórz</string>
+  <string name="clear_input">Wyczyść link</string>
+  <string name="queue_download_all">Pobierz wszystkie</string>
+  <string name="queue_download_all_n">Pobierz wszystkie (%1$d)</string>
+  <string name="queue_started">Dodawanie linków do kolejki…</string>
+  <string name="queue_progress">Przygotowywanie %1$d linków…</string>
+  <string name="queue_done">Dodano do pobrania: %1$d / %2$d</string>
+  <string name="recent_downloads">Ostatnio pobrane</string>
+  <string name="play_in_app">Odtwórz w Kadro</string>
+  <string name="history_stats_fmt">%1$d plików • %2$s</string>
+  <string name="filter_all">Wszystkie</string>
+  <string name="filter_photos">Zdjęcia</string>
+  <string name="remaining_min">Pozostało ok. %1$d min %2$d s</string>
 </resources>
