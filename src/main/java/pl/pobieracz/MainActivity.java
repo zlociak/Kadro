@@ -626,7 +626,7 @@ public class MainActivity extends AppCompatActivity {
           ytdlInitDone = true;
         }
         YoutubeDL.UpdateStatus st = YoutubeDL.getInstance()
-            .updateYoutubeDL(getApplicationContext(), YoutubeDL.UpdateChannel.STABLE);
+            .updateYoutubeDL(getApplicationContext(), YoutubeDL.UpdateChannel._STABLE);
         if (st == YoutubeDL.UpdateStatus.DONE) {
           toast(R.string.engine_updated);
         } else {
@@ -1674,7 +1674,7 @@ public class MainActivity extends AppCompatActivity {
         if (!outDir.exists()) outDir.mkdirs();
         YoutubeDLRequest request = buildYtdlDownloadRequest(url, fmt, qual, outDir, baseName);
         YoutubeDL.getInstance().execute(request, processId, (progress, etaInSeconds, line) -> {
-          if (monitorGeneration != gen) return;
+          if (monitorGeneration != gen) return kotlin.Unit.INSTANCE;
           final int pct = (int) Math.max(0, Math.min(100, progress));
           final long eta = etaInSeconds;
           runOnUiThread(() -> {
@@ -1695,6 +1695,7 @@ public class MainActivity extends AppCompatActivity {
               remaining.setText(R.string.size_unknown);
             }
           });
+          return kotlin.Unit.INSTANCE;
         });
         if (monitorGeneration != gen) return;
         File saved = findDownloadedFile(outDir, baseName, ext);
