@@ -99,4 +99,15 @@
   <string name="open_fail">Nie znaleziono aplikacji do otwarcia tego pliku</string>
   <string name="clipboard_no_link">Schowek nie zawiera linku do TikToka</string>
   <string name="pasted">Wklejono link do TikToka</string>
+  <string name="auto_paste">Auto-wklej link po otwarciu</string>
+  <string name="download_cover">Okładka</string>
+  <string name="cover_unavailable">Okładka jest niedostępna</string>
+  <string name="freeapp_subtitle">Darmowa, otwarta, bez reklam</string>
+  <string name="clear_history">Wyczyść historię</string>
+  <string name="clear_history_confirm">Usunąć wszystkie wpisy z historii pobrań Kadro?</string>
+  <string name="history_cleared">Wyczyszczono historię</string>
+  <string name="carousel_progress">Pobieranie zdjęcia %1$d / %2$d</string>
+  <string name="carousel_done">Pobrano zdjęć: %1$d</string>
+  <string name="retrying_fallback">Próba z zapasowego linku…</string>
+  <string name="download_retry">Ponów pobieranie</string>
 </resources>

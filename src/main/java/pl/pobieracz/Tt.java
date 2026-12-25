@@ -142,6 +142,8 @@ class Tt {
     item.put("author", author);
     JSONObject video = new JSONObject();
     video.put("playAddr", videoUrl);
+    video.put("best", videoUrl);
+    video.put("low", videoUrl);
     video.put("downloadAddr", videoUrl);
     String cover = meta(html, "og:image");
     if (cover != null) video.put("cover", cover);
@@ -171,6 +173,54 @@ class Tt {
   static JSONObject normalizeSigi(JSONObject struct) throws Exception {
     return normalizeItem(struct);
   }
+  static class StreamVariant {
+    final String url;
+    final long bitrate;
+    final long size;
+    final String label;
+    final List<String> alternates;
+    StreamVariant(String url, long bitrate, long size, String label, List<String> alternates) {
+      this.url = url;
+      this.bitrate = bitrate;
+      this.size = size;
+      this.label = label;
+      this.alternates = alternates;
+    }
+  }
+  static String formatResolutionLabel(JSONObject playAddrObj, String gearName) {
+    int h = playAddrObj != null ? playAddrObj.optInt("Height", playAddrObj.optInt("height", 0)) : 0;
+    int w = playAddrObj != null ? playAddrObj.optInt("Width", playAddrObj.optInt("width", 0)) : 0;
+    int minDim = (h > 0 && w > 0) ? Math.min(h, w) : (h > 0 ? h : w);
+    if (minDim >= 1000) return "1080p";
+    if (minDim >= 700) return "720p";
+    if (minDim >= 500) return "540p";
+    if (minDim >= 400) return "480p";
+    if (minDim >= 300) return "360p";
+    if (gearName != null && !gearName.isEmpty()) {
+      Matcher m = Pattern.compile("(1080|720|540|480|360)").matcher(gearName);
+      if (m.find()) return m.group(1) + "p";
+    }
+    return "";
+  }
+  static List<String> urlListOf(JSONObject data) {
+    List<String> out = new ArrayList<>();
+    if (data == null) return out;
+    JSONArray urls = data.optJSONArray("UrlList");
+    if (urls == null) urls = data.optJSONArray("urlList");
+    if (urls == null) urls = data.optJSONArray("url_list");
+    if (urls != null) {
+      for (int i = 0; i < urls.length(); i++) {
+        String u = urls.optString(i, "");
+        if (u.startsWith("https://") && !out.contains(u)) out.add(u);
+      }
+    }
+    String single = data.optString("url", "");
+    if (single.startsWith("https://") && !out.contains(single)) out.add(single);
+    return out;
+  }
+  static void addUnique(List<String> target, String url) {
+    if (url != null && url.startsWith("https://") && !target.contains(url)) target.add(url);
+  }
   static JSONObject normalizeItem(JSONObject struct) throws Exception {
     JSONObject out = new JSONObject();
     String id = struct.optString("id", "");
@@ -195,28 +245,78 @@ class Tt {
           "dynamicCover", "dynamic_cover");
       String playUrl = urlField(videoData, "playAddr", "play_addr", "PlayAddr", "playUrl", "url");
       String downloadUrl = urlField(videoData, "downloadAddr", "download_addr", "DownloadAddr", "downloadUrl");
-      if (playUrl.isEmpty()) {
-        JSONArray bitrates = videoData.optJSONArray("bitrateInfo");
-        if (bitrates == null) bitrates = videoData.optJSONArray("bitrate_info");
-        if (bitrates != null && bitrates.length() > 0) {
-          JSONObject first = bitrates.optJSONObject(0);
-          if (first != null) playUrl = urlField(first, "PlayAddr", "playAddr", "play_addr", "playUrl");
-        }
-      }
+
+      List<StreamVariant> variants = new ArrayList<>();
+      List<String> fallbacks = new ArrayList<>();
       JSONArray bitrates = videoData.optJSONArray("bitrateInfo");
       if (bitrates == null) bitrates = videoData.optJSONArray("bitrate_info");
-      if (bitrates != null && bitrates.length() > 1) {
-        JSONObject lowest = bitrates.optJSONObject(bitrates.length() - 1);
-        if (lowest != null) {
-          String lowUrl = urlField(lowest, "PlayAddr", "playAddr", "play_addr", "playUrl");
-          if (!lowUrl.isEmpty()) video.put("low", lowUrl);
+      if (bitrates != null) {
+        for (int i = 0; i < bitrates.length(); i++) {
+          JSONObject entry = bitrates.optJSONObject(i);
+          if (entry == null) continue;
+          JSONObject playObj = entry.optJSONObject("PlayAddr");
+          if (playObj == null) playObj = entry.optJSONObject("playAddr");
+          if (playObj == null) playObj = entry.optJSONObject("play_addr");
+          List<String> urls = urlListOf(playObj);
+          String vUrl = urls.isEmpty() ? urlField(entry, "PlayAddr", "playAddr", "play_addr", "playUrl") : urls.get(0);
+          if (vUrl.isEmpty()) continue;
+          long br = entry.optLong("Bitrate", entry.optLong("bitrate", 0));
+          long sz = playObj != null ? playObj.optLong("DataSize", playObj.optLong("data_size", 0)) : 0;
+          String gear = entry.optString("GearName", entry.optString("gear_name", ""));
+          String label = formatResolutionLabel(playObj, gear);
+          variants.add(new StreamVariant(vUrl, br, sz, label, urls));
+          for (String u : urls) addUnique(fallbacks, u);
         }
-      } else if (!playUrl.isEmpty()) {
-        video.put("low", playUrl);
       }
+      variants.sort((a, b) -> Long.compare(b.bitrate, a.bitrate));
+
+      // Never prefer downloadAddr (often watermarked) for "best" quality!
+      String bestUrl = !variants.isEmpty() ? variants.get(0).url : playUrl;
+      long bestSize = !variants.isEmpty() ? variants.get(0).size : 0;
+      String bestLabel = !variants.isEmpty() ? variants.get(0).label : "";
+
+      String mediumUrl = playUrl;
+      long mediumSize = 0;
+      String mediumLabel = "";
+      if (variants.size() >= 3) {
+        StreamVariant mid = variants.get(variants.size() / 2);
+        mediumUrl = mid.url;
+        mediumSize = mid.size;
+        mediumLabel = mid.label;
+      } else if (mediumUrl.isEmpty() && !variants.isEmpty()) {
+        StreamVariant first = variants.get(0);
+        mediumUrl = first.url;
+        mediumSize = first.size;
+        mediumLabel = first.label;
+      }
+
+      String lowUrl = !variants.isEmpty() ? variants.get(variants.size() - 1).url : playUrl;
+      long lowSize = !variants.isEmpty() ? variants.get(variants.size() - 1).size : 0;
+      String lowLabel = !variants.isEmpty() ? variants.get(variants.size() - 1).label : "";
+
+      if (bestUrl.isEmpty()) bestUrl = downloadUrl;
+      if (mediumUrl.isEmpty()) mediumUrl = bestUrl;
+      if (lowUrl.isEmpty()) lowUrl = mediumUrl;
+
+      addUnique(fallbacks, bestUrl);
+      addUnique(fallbacks, mediumUrl);
+      addUnique(fallbacks, lowUrl);
+      addUnique(fallbacks, playUrl);
+
       video.put("cover", cover);
-      video.put("playAddr", playUrl.isEmpty() ? downloadUrl : playUrl);
-      video.put("downloadAddr", downloadUrl.isEmpty() ? playUrl : downloadUrl);
+      video.put("best", bestUrl);
+      video.put("playAddr", mediumUrl);
+      video.put("low", lowUrl);
+      video.put("downloadAddr", downloadUrl.isEmpty() ? bestUrl : downloadUrl);
+      if (bestSize > 0) video.put("bestSize", bestSize);
+      if (mediumSize > 0) video.put("mediumSize", mediumSize);
+      if (lowSize > 0) video.put("lowSize", lowSize);
+      if (!bestLabel.isEmpty()) video.put("bestLabel", bestLabel);
+      if (!mediumLabel.isEmpty()) video.put("mediumLabel", mediumLabel);
+      if (!lowLabel.isEmpty()) video.put("lowLabel", lowLabel);
+      JSONArray fbArray = new JSONArray();
+      for (String u : fallbacks) fbArray.put(u);
+      video.put("fallbacks", fbArray);
     }
     out.put("video", video);
     JSONObject music = new JSONObject();
@@ -230,6 +330,21 @@ class Tt {
     if (imagePost == null) imagePost = struct.optJSONObject("image_post");
     if (imagePost != null) out.put("imagePost", imagePost);
     return out;
+  }
+  static String safeFileName(String author, String desc, String id) {
+    String cleanAuthor = (author == null ? "tiktok" : author).replaceAll("[^\\p{Alnum}_.-]+", "");
+    if (cleanAuthor.isEmpty()) cleanAuthor = "tiktok";
+    String cleanDesc = "";
+    if (desc != null && !desc.trim().isEmpty()) {
+      cleanDesc = desc.replaceAll("#\\S+", "")
+          .replaceAll("[^\\p{L}\\p{N} _-]+", " ")
+          .trim()
+          .replaceAll("\\s+", "_");
+      if (cleanDesc.length() > 36) cleanDesc = cleanDesc.substring(0, 36).replaceAll("_+$", "");
+    }
+    String cleanId = (id == null ? "video" : id).replaceAll("[^\\p{Alnum}_-]+", "");
+    if (!cleanDesc.isEmpty()) return cleanAuthor + "_" + cleanDesc;
+    return cleanAuthor + "_" + cleanId;
   }
   static String urlField(JSONObject object, String... names) {
     for (String name : names) {

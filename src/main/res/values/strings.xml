@@ -99,4 +99,15 @@
   <string name="open_fail">No suitable app could open this file</string>
   <string name="clipboard_no_link">Clipboard does not contain a TikTok link</string>
   <string name="pasted">TikTok link pasted</string>
+  <string name="auto_paste">Auto-paste TikTok link on open</string>
+  <string name="download_cover">Cover</string>
+  <string name="cover_unavailable">Cover image unavailable</string>
+  <string name="freeapp_subtitle">Free, open-source, no ads</string>
+  <string name="clear_history">Clear history</string>
+  <string name="clear_history_confirm">Remove all items from Kadro download history?</string>
+  <string name="history_cleared">History cleared</string>
+  <string name="carousel_progress">Downloading photo %1$d / %2$d</string>
+  <string name="carousel_done">Downloaded %1$d photos</string>
+  <string name="retrying_fallback">Trying backup link…</string>
+  <string name="download_retry">Retry download</string>
 </resources>
