@@ -110,14 +110,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="8dp"/>
-        <Button
-            android:id="@+id/files"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="8dp"
-            android:text="@string/files"
-            app:icon="@drawable/ic_folder"/>
       </LinearLayout>
     </ScrollView>
     <ScrollView
