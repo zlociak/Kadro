@@ -326,12 +326,15 @@ public class MainActivity extends AppCompatActivity {
   void toast(int text) { runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show()); }
 
   void updates(boolean manual) {
+void updates(boolean manual) {
     new Thread(() -> {
       try (InputStream in = new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openStream()) {
         JSONObject j = new JSONObject(new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next());
-        String tag = j.getString("tag_name");
-        if (!tag.matches("v[0-9]+")) throw new IOException("invalid release tag");
-        int n = Integer.parseInt(tag.substring(1));
+        String tag = j.optString("tag_name", "");
+        String body = j.optString("body", "");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("code=([0-9]+)").matcher(body);
+        if (!m.find()) throw new IOException("release code not found");
+        long remoteCode = Long.parseLong(m.group(1));
         JSONArray assets = j.getJSONArray("assets");
         String downloadUrl = null;
         for (int i = 0; i < assets.length(); i++) {
@@ -347,13 +350,14 @@ public class MainActivity extends AppCompatActivity {
         android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
         long installedVersion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
             ? info.getLongVersionCode() : info.versionCode;
-        if (100 + n <= installedVersion) {
+        if (remoteCode <= installedVersion) {
           if (manual) toast(R.string.latest);
           return;
         }
+        String label = tag.isEmpty() ? ("code " + remoteCode) : tag;
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed()) return;
-          new MaterialAlertDialogBuilder(this).setTitle(R.string.newver).setMessage("Kadro " + n)
+          new MaterialAlertDialogBuilder(this).setTitle(R.string.newver).setMessage("Kadro " + label)
               .setPositiveButton(R.string.update, (d, w) -> install(url))
               .setNegativeButton(android.R.string.cancel, null).show();
         });
@@ -363,7 +367,6 @@ public class MainActivity extends AppCompatActivity {
       }
     }).start();
   }
-
   void install(String url) {
     toast(R.string.wait);
     new Thread(() -> {
