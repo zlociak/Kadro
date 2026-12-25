@@ -11,17 +11,15 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - name: Set sequential app version
-        run: |
-          APP_VERSION=$(gh api repos/${GITHUB_REPOSITORY}/releases/latest --jq '.tag_name | ltrimstr("v")' 2>/dev/null || echo 18)
-          APP_VERSION=$((APP_VERSION + 1))
-          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
-          echo "Building app version $APP_VERSION"
-        env:
-          GH_TOKEN: ${{ github.token }}
       - run: gradle assembleDebug
-      - run: |
+      - name: Publish release
+        run: |
+          V=$(tr -d '[:space:]' < VERSION)
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "v$V already exists. Change the VERSION file to publish a new one."
+            exit 0
+          fi
           cp build/outputs/apk/debug/*.apk Kadro.apk
-          gh release create "v${APP_VERSION}" Kadro.apk --title "Kadro ${APP_VERSION}" --notes "Android APK"
+          gh release create "v$V" Kadro.apk --title "Kadro $V" --notes "code=$((1000 + GITHUB_RUN_NUMBER))" --latest
         env:
           GH_TOKEN: ${{ github.token }}
