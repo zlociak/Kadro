@@ -99,5 +99,5 @@ Kadro is not affiliated with TikTok, YouTube, Instagram, or Facebook. Platforms 
 ---
 
 <div align="center">
-  <sub>MIT License · Built by <strong>zlociak</strong></sub>
+  <sub>GNU General Public License v3.0 · Built by <strong>zlociak</strong></sub>
 </div>
