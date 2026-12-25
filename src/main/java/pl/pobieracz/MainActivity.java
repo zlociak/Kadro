@@ -326,7 +326,6 @@ public class MainActivity extends AppCompatActivity {
   void toast(int text) { runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show()); }
 
   void updates(boolean manual) {
-void updates(boolean manual) {
     new Thread(() -> {
       try (InputStream in = new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openStream()) {
         JSONObject j = new JSONObject(new java.util.Scanner(in, "UTF-8").useDelimiter("\\A").next());
