@@ -1,4 +1,5 @@
 <?xml version="1.0" ?>
 <paths>
   <cache-path name="u" path="."/>
+  <external-path name="ext" path="."/>
 </paths>

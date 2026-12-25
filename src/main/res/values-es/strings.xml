@@ -3,8 +3,8 @@
   <string name="code">es</string>
   <string name="home">Descargar</string>
   <string name="settings">Ajustes</string>
-  <string name="sub">Guarda TikToks en tu móvil</string>
-  <string name="hint">Enlace de TikTok</string>
+  <string name="sub">Guarda videos y audio en tu móvil</string>
+  <string name="hint">Enlace de TikTok, YouTube, Instagram o Facebook</string>
   <string name="video">Vídeo</string>
   <string name="audio">Audio</string>
   <string name="go">Descargar</string>
@@ -21,7 +21,7 @@
   <string name="green">Verde</string>
   <string name="pink">Rosa</string>
   <string name="done">Listo</string>
-  <string name="bad">Pega un enlace de tiktok.com</string>
+  <string name="bad">Pega un enlace de TikTok, YouTube, Instagram o Facebook</string>
   <string name="wait">Buscando…</string>
   <string name="ok">Descarga iniciada</string>
   <string name="fail">No se pudo descargar. Reinténtalo.</string>
@@ -49,17 +49,17 @@
   <string name="settings_info">Información</string>
   <string name="about_image_description">Imagen FreeApp: sin seguimiento, anuncios ni distracciones</string>
   <string name="about_title">Kadro, sencillo y sin distracciones</string>
-  <string name="about_summary">Una forma ligera de guardar vídeos de TikTok en tu dispositivo.</string>
+  <string name="about_summary">Una forma ligera de guardar videos, audio y fotos de TikTok, YouTube, Instagram y Facebook.</string>
   <string name="about_creator_title">¿Quién crea Kadro?</string>
   <string name="about_creator_text">Kadro es un proyecto independiente mantenido por zlociak.</string>
   <string name="about_ai_title">Creado con ayuda de IA</string>
   <string name="about_ai_text">Las herramientas de IA ayudaron en algunas partes del proyecto. Fueron un apoyo; la aplicación no fue creada ni se mantiene por sí sola mediante IA.</string>
   <string name="about_privacy_title">Sin anuncios ni analítica</string>
-  <string name="about_privacy_text">Kadro no muestra anuncios ni recopila analítica. Se conecta con servicios de TikTok para procesar descargas y con GitHub para buscar actualizaciones. Descarga solo contenido que tengas permiso para guardar.</string>
+  <string name="about_privacy_text">Kadro no tiene anuncios ni analítica. Se conecta directamente a la plataforma seleccionada y a GitHub para comprobar actualizaciones.</string>
   <string name="about_source">Ver el proyecto en GitHub</string>
   <string name="about_open_fail">No se pudo abrir el enlace del proyecto.</string>
   <string name="about_version">Versión %1$s</string>
-  <string name="home_hint">Paste a TikTok link to continue</string>
+  <string name="home_hint">Pega un enlace de TikTok, YouTube, Instagram o Facebook</string>
   <string name="continue_download">Continue</string>
   <string name="download_title">Download</string>
   <string name="download_preview">Media preview</string>
@@ -80,12 +80,12 @@
   <string name="teal">Teal</string>
   <string name="orange">Orange</string>
   <string name="slate">Slate</string>
-  <string name="about_engine">Download engine: Kadro media parser; app version: %1$s</string>
+  <string name="about_engine">Motor de descarga: Kadro parser + yt-dlp/FFmpeg; versión: %1$s</string>
   <string name="preview_unavailable_title">Preview unavailable</string>
   <string name="preview_unavailable">TikTok returned a page without usable video details (%1$s). This does not mean the video is private; the request may have been blocked or the page format may have changed.</string>
   <string name="download_failed">Download failed (reason %1$d)</string>
   <string name="paste_button">Pegar del portapapeles</string>
-  <string name="invalid_removed">Texto eliminado por no ser un enlace de TikTok</string>
+  <string name="invalid_removed">Texto eliminado porque no es un enlace compatible</string>
   <string name="undo">Deshacer</string>
   <string name="choose_language">Elegir idioma</string>
   <string name="language_selected">%1$s</string>
@@ -96,11 +96,11 @@
   <string name="caption_copied">Descripción copiada</string>
   <string name="no_caption">Este video no tiene descripción</string>
   <string name="open_fail">Ninguna app puede abrir este archivo</string>
-  <string name="clipboard_no_link">El portapapeles no tiene un enlace de TikTok</string>
-  <string name="pasted">Enlace de TikTok pegado</string>
+  <string name="clipboard_no_link">El portapapeles no contiene un enlace compatible</string>
+  <string name="pasted">Enlace pegado</string>
   <string name="quality_medium">Media</string>
   <string name="quality_low">Baja</string>
-  <string name="auto_paste">Pegar enlace automáticamente al abrir</string>
+  <string name="auto_paste">Pegar enlace compatible al abrir</string>
   <string name="download_cover">Portada</string>
   <string name="cover_unavailable">Portada no disponible</string>
   <string name="freeapp_subtitle">Gratis, código abierto, sin anuncios</string>
@@ -111,7 +111,7 @@
   <string name="carousel_done">%1$d fotos descargadas</string>
   <string name="retrying_fallback">Probando enlace de respaldo…</string>
   <string name="download_retry">Reintentar descarga</string>
-  <string name="clipboard_detected">Enlace de TikTok detectado en el portapapeles</string>
+  <string name="clipboard_detected">Enlace detectado en el portapapeles</string>
   <string name="clipboard_use">Abrir</string>
   <string name="clear_input">Borrar enlace</string>
   <string name="queue_download_all">Descargar todos</string>
@@ -148,5 +148,18 @@
   <string name="trash_manual_hint">En Android 10 o anterior, elimina archivos en la app Archivos.</string>
   <string name="history_search_hint">Buscar archivos o autores…</string>
   <string name="about_oss_title">Bibliotecas de código abierto</string>
-  <string name="about_oss_text">Reproductor integrado: AndroidX Media3 (ExoPlayer) — Google LLC, licencia Apache 2.0.\nInterfaz: Material Components for Android — licencia Apache 2.0.</string>
+  <string name="about_oss_text">Reproductor integrado: AndroidX Media3 (ExoPlayer) de Google LLC — Apache License 2.0.
+Motor multiplataforma: youtubedl-android (GPL-3.0), yt-dlp (Unlicense) y FFmpeg (GPL-3.0).
+UI: Material Components for Android — Apache License 2.0.</string>
+  <string name="update_engine">Actualizar motor de descarga (yt-dlp)</string>
+  <string name="engine_updating">Actualizando motor de descarga (yt-dlp)…</string>
+  <string name="engine_updated">Motor de descarga actualizado</string>
+  <string name="engine_up_to_date">El motor de descarga ya está actualizado</string>
+  <string name="engine_update_fail">No se pudo actualizar el motor de descarga</string>
+  <string name="engine_initializing">Iniciando motor de descarga…</string>
+  <string name="youtube_quality_best">Mejor (1080p+)</string>
+  <string name="youtube_quality_medium">HD (720p)</string>
+  <string name="youtube_quality_low">Compacta (480p)</string>
+  <string name="preview_unavailable_ytdl">No se pudieron cargar los detalles (%1$s). Prueba a actualizar yt-dlp en Ajustes.</string>
+  <string name="copy_caption_empty">Este elemento no tiene descripción</string>
 </resources>

@@ -3,8 +3,8 @@
   <string name="code">pl</string>
   <string name="home">Pobieranie</string>
   <string name="settings">Ustawienia</string>
-  <string name="sub">Zapisuj filmy z TikToka</string>
-  <string name="hint">Link z TikToka</string>
+  <string name="sub">Zapisuj filmy i dźwięk w telefonie</string>
+  <string name="hint">Link z TikTok, YouTube, Instagram lub Facebook</string>
   <string name="video">Film</string>
   <string name="audio">Dźwięk</string>
   <string name="go">Pobierz</string>
@@ -21,7 +21,7 @@
   <string name="green">Zielony</string>
   <string name="pink">Różowy</string>
   <string name="done">Gotowe</string>
-  <string name="bad">Wklej link z tiktok.com</string>
+  <string name="bad">Wklej link z TikToka, YouTube, Instagrama lub Facebooka</string>
   <string name="wait">Szukam…</string>
   <string name="ok">Pobieranie ruszyło</string>
   <string name="fail">Nie udało się. Spróbuj ponownie.</string>
@@ -49,17 +49,17 @@
   <string name="settings_info">Informacje</string>
   <string name="about_image_description">Grafika FreeApp: bez śledzenia, reklam i rozpraszaczy</string>
   <string name="about_title">Kadro — prosto i bez zbędnych dodatków</string>
-  <string name="about_summary">Lekki sposób na zapisywanie filmów z TikToka na swoim urządzeniu.</string>
+  <string name="about_summary">Lekka aplikacja do zapisywania filmów, dźwięku i zdjęć z TikToka, YouTube, Instagrama i Facebooka.</string>
   <string name="about_creator_title">Kto tworzy Kadro?</string>
   <string name="about_creator_text">Kadro to niezależny projekt rozwijany przez zlociak.</string>
   <string name="about_ai_title">Projekt z pomocą AI</string>
   <string name="about_ai_text">Narzędzia AI pomogły przy części prac nad projektem. Były wsparciem — aplikacja nie powstała ani nie jest utrzymywana samodzielnie przez AI.</string>
   <string name="about_privacy_title">Bez reklam i analityki</string>
-  <string name="about_privacy_text">Kadro nie wyświetla reklam ani nie prowadzi analityki. Łączy się z serwisami TikToka, aby obsłużyć pobieranie, oraz z GitHubem, by sprawdzać aktualizacje. Pobieraj tylko treści, które możesz zapisywać.</string>
+  <string name="about_privacy_text">Kadro nie zawiera reklam ani analityki. Łączy się bezpośrednio z wybraną platformą oraz z GitHubem w celu sprawdzania aktualizacji. Pobieraj wyłącznie treści, do których masz prawo.</string>
   <string name="about_source">Zobacz projekt na GitHubie</string>
   <string name="about_open_fail">Nie udało się otworzyć linku do projektu.</string>
   <string name="about_version">Wersja %1$s</string>
-  <string name="home_hint">Wklej link z TikToka, aby przejść dalej</string>
+  <string name="home_hint">Wklej link z TikToka, YouTube, Instagrama lub Facebooka</string>
   <string name="continue_download">Przejdź dalej</string>
   <string name="download_title">Pobieranie</string>
   <string name="download_preview">Podgląd materiału</string>
@@ -81,12 +81,12 @@
   <string name="teal">Morski</string>
   <string name="orange">Pomarańczowy</string>
   <string name="slate">Łupkowy</string>
-  <string name="about_engine">Silnik pobierania: parser multimediów Kadro; wersja aplikacji: %1$s</string>
+  <string name="about_engine">Silnik pobierania: parser Kadro + yt-dlp/FFmpeg; wersja: %1$s</string>
   <string name="preview_unavailable_title">Podgląd niedostępny</string>
   <string name="preview_unavailable">TikTok zwrócił stronę bez danych filmu (%1$s). To nie oznacza, że film jest prywatny — żądanie mogło zostać zablokowane albo format strony mógł się zmienić.</string>
   <string name="download_failed">Pobieranie nieudane (kod: %1$d)</string>
   <string name="paste_button">Wklej ze schowka</string>
-  <string name="invalid_removed">Usunięto tekst, ponieważ nie jest linkiem do TikToka</string>
+  <string name="invalid_removed">Usunięto tekst, ponieważ to nie jest obsługiwany link</string>
   <string name="undo">Cofnij</string>
   <string name="choose_language">Wybierz język</string>
   <string name="language_selected">%1$s</string>
@@ -97,9 +97,9 @@
   <string name="caption_copied">Skopiowano opis filmu</string>
   <string name="no_caption">Ten film nie ma opisu</string>
   <string name="open_fail">Nie znaleziono aplikacji do otwarcia tego pliku</string>
-  <string name="clipboard_no_link">Schowek nie zawiera linku do TikToka</string>
-  <string name="pasted">Wklejono link do TikToka</string>
-  <string name="auto_paste">Auto-wklej link po otwarciu</string>
+  <string name="clipboard_no_link">Schowek nie zawiera obsługiwanego linku</string>
+  <string name="pasted">Wklejono link</string>
+  <string name="auto_paste">Automatycznie wklejaj link po otwarciu</string>
   <string name="download_cover">Okładka</string>
   <string name="cover_unavailable">Okładka jest niedostępna</string>
   <string name="freeapp_subtitle">Darmowa, otwarta, bez reklam</string>
@@ -110,7 +110,7 @@
   <string name="carousel_done">Pobrano zdjęć: %1$d</string>
   <string name="retrying_fallback">Próba z zapasowego linku…</string>
   <string name="download_retry">Ponów pobieranie</string>
-  <string name="clipboard_detected">Wykryto link do TikToka w schowku</string>
+  <string name="clipboard_detected">Wykryto link w schowku</string>
   <string name="clipboard_use">Otwórz</string>
   <string name="clear_input">Wyczyść link</string>
   <string name="queue_download_all">Pobierz wszystkie</string>
@@ -147,5 +147,18 @@
   <string name="trash_manual_hint">Na Androidzie 10 lub starszym usuń pliki w aplikacji Files.</string>
   <string name="history_search_hint">Szukaj plików lub autorów…</string>
   <string name="about_oss_title">Biblioteki open-source</string>
-  <string name="about_oss_text">Wbudowany odtwarzacz: AndroidX Media3 (ExoPlayer) — Google LLC, licencja Apache 2.0.\nInterfejs: Material Components for Android — licencja Apache 2.0.</string>
+  <string name="about_oss_text">Wbudowany odtwarzacz: AndroidX Media3 (ExoPlayer) od Google LLC — Apache License 2.0.
+Silnik pobierania: youtubedl-android (GPL-3.0), yt-dlp (Unlicense) oraz FFmpeg (GPL-3.0).
+Interfejs: Material Components for Android — Apache License 2.0.</string>
+  <string name="update_engine">Aktualizuj silnik pobierania (yt-dlp)</string>
+  <string name="engine_updating">Aktualizowanie silnika pobierania (yt-dlp)…</string>
+  <string name="engine_updated">Silnik pobierania został zaktualizowany</string>
+  <string name="engine_up_to_date">Silnik pobierania jest już aktualny</string>
+  <string name="engine_update_fail">Nie udało się zaktualizować silnika pobierania</string>
+  <string name="engine_initializing">Uruchamianie silnika pobierania…</string>
+  <string name="youtube_quality_best">Najlepsza (1080p+)</string>
+  <string name="youtube_quality_medium">HD (720p)</string>
+  <string name="youtube_quality_low">Lekka (480p)</string>
+  <string name="preview_unavailable_ytdl">Nie udało się pobrać informacji o pliku (%1$s). Spróbuj zaktualizować yt-dlp w Ustawieniach.</string>
+  <string name="copy_caption_empty">Ten materiał nie ma opisu</string>
 </resources>

@@ -53,6 +53,12 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.io.*;
 import java.net.*;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaScannerConnection;
+import com.yausername.ffmpeg.FFmpeg;
+import com.yausername.youtubedl_android.YoutubeDL;
+import com.yausername.youtubedl_android.YoutubeDLRequest;
+import com.yausername.youtubedl_android.mapper.VideoInfo;
 import org.json.*;
 
 public class MainActivity extends AppCompatActivity {
@@ -63,7 +69,14 @@ public class MainActivity extends AppCompatActivity {
   int tab = R.id.n_home;
   File pendingUpdate;
   JSONObject pendingMedia;
+  VideoInfo pendingVideoInfo;
   String pendingUrl;
+  String pendingPlatform = MediaLinks.PLATFORM_TIKTOK;
+  File lastYtdlFile = null;
+  String lastYtdlMime = null;
+  volatile boolean ytdlReady = false;
+  volatile boolean ytdlInitDone = false;
+  volatile String activeYtdlProcessId = null;
   String detectedClipboardUrl = "";
   List<String> detectedQueueUrls = new ArrayList<>();
   long activeDownloadId = -1;
@@ -110,6 +123,7 @@ public class MainActivity extends AppCompatActivity {
     applySystemBarInsets();
     setupSettingsTabs();
     CookieHandler.setDefault(cookies);
+    initYtdlEngine();
 
     trashLauncher = registerForActivityResult(
         new ActivityResultContracts.StartIntentSenderForResult(),
@@ -153,7 +167,7 @@ public class MainActivity extends AppCompatActivity {
       public void afterTextChanged(Editable s) {
         String text = s == null ? "" : s.toString().trim();
         vis(R.id.link_clear, !text.isEmpty());
-        List<String> urls = Tt.links(text);
+        List<String> urls = MediaLinks.links(text);
         detectedQueueUrls = urls;
         if (urls.size() >= 2) {
           ((MaterialButton) findViewById(R.id.queue_all)).setText(getString(R.string.queue_download_all_n, urls.size()));
@@ -257,6 +271,7 @@ public class MainActivity extends AppCompatActivity {
     richAnimation.setChecked(p.getBoolean("rich_animation", true));
     richAnimation.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("rich_animation", on).apply());
     findViewById(R.id.check).setOnClickListener(v -> updates(true));
+    findViewById(R.id.update_engine).setOnClickListener(v -> updateYtdlEngine());
     findViewById(R.id.go).setOnClickListener(v -> submitLink());
     findViewById(R.id.download_back).setOnClickListener(v -> closeDownloadScreen());
     downloadBackCallback = new OnBackPressedCallback(false) {
@@ -374,6 +389,7 @@ public class MainActivity extends AppCompatActivity {
   }
 
   protected void onDestroy() {
+    cancelActiveYtdl();
     releasePlayer();
     super.onDestroy();
   }
@@ -570,14 +586,117 @@ public class MainActivity extends AppCompatActivity {
     }
   }
 
+  void initYtdlEngine() {
+    new Thread(() -> {
+      try {
+        YoutubeDL.getInstance().init(getApplicationContext());
+        FFmpeg.getInstance().init(getApplicationContext());
+        ytdlReady = true;
+      } catch (Throwable e) {
+        Log.e("Kadro", "yt-dlp/FFmpeg init failed", e);
+        ytdlReady = false;
+      } finally {
+        ytdlInitDone = true;
+      }
+    }).start();
+  }
+
+  void cancelActiveYtdl() {
+    String proc = activeYtdlProcessId;
+    activeYtdlProcessId = null;
+    if (proc != null) {
+      new Thread(() -> {
+        try {
+          YoutubeDL.getInstance().destroyProcessById(proc);
+        } catch (Throwable ignored) {}
+      }).start();
+    }
+  }
+
+  void updateYtdlEngine() {
+    View btn = findViewById(R.id.update_engine);
+    btn.setEnabled(false);
+    toast(R.string.engine_updating);
+    new Thread(() -> {
+      try {
+        if (!ytdlReady) {
+          YoutubeDL.getInstance().init(getApplicationContext());
+          FFmpeg.getInstance().init(getApplicationContext());
+          ytdlReady = true;
+          ytdlInitDone = true;
+        }
+        YoutubeDL.UpdateStatus st = YoutubeDL.getInstance()
+            .updateYoutubeDL(getApplicationContext(), YoutubeDL.UpdateChannel.STABLE);
+        if (st == YoutubeDL.UpdateStatus.DONE) {
+          toast(R.string.engine_updated);
+        } else {
+          toast(R.string.engine_up_to_date);
+        }
+      } catch (Throwable e) {
+        Log.e("Kadro", "yt-dlp update failed", e);
+        toast(R.string.engine_update_fail);
+      } finally {
+        runOnUiThread(() -> btn.setEnabled(true));
+      }
+    }).start();
+  }
+
+  void updatePlatformBadge(TextView badge, String platform) {
+    if (badge == null) return;
+    if (platform == null || platform.isEmpty()) {
+      badge.setVisibility(View.GONE);
+      return;
+    }
+    badge.setText(platform);
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(MediaLinks.badgeColor(platform));
+    float r = 12f * getResources().getDisplayMetrics().density;
+    bg.setCornerRadius(r);
+    badge.setBackground(bg);
+    badge.setVisibility(View.VISIBLE);
+  }
+
+  String formatDuration(int seconds) {
+    if (seconds <= 0) return "";
+    int h = seconds / 3600;
+    int m = (seconds % 3600) / 60;
+    int s = seconds % 60;
+    if (h > 0) return String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s);
+    return String.format(Locale.ROOT, "%d:%02d", m, s);
+  }
+
+  Uri getActiveCompletedUri() {
+    if (activeDownloadId >= 0) {
+      try {
+        Uri u = getSystemService(DownloadManager.class).getUriForDownloadedFile(activeDownloadId);
+        if (u != null) return u;
+      } catch (Exception ignored) {}
+    }
+    if (lastYtdlFile != null && lastYtdlFile.exists()) {
+      try {
+        return FileProvider.getUriForFile(this, getPackageName() + ".files", lastYtdlFile);
+      } catch (Exception ignored) {}
+    }
+    return null;
+  }
+
+  String getActiveCompletedMime() {
+    if (activeDownloadId >= 0) {
+      try {
+        String m = getSystemService(DownloadManager.class).getMimeTypeForDownloadedFile(activeDownloadId);
+        if (m != null && !m.isEmpty()) return m;
+      } catch (Exception ignored) {}
+    }
+    return lastYtdlMime != null ? lastYtdlMime : ("mp3".equals(downloadFormat) ? "audio/mpeg" : "video/mp4");
+  }
+
   void playCompletedFile() {
-    DownloadManager dm = getSystemService(DownloadManager.class);
-    Uri uri = dm.getUriForDownloadedFile(activeDownloadId);
+    Uri uri = getActiveCompletedUri();
     if (uri == null) {
       toast(R.string.later);
       return;
     }
-    String mime = dm.getMimeTypeForDownloadedFile(activeDownloadId);
+    String mime = getActiveCompletedMime();
     if (mime != null && mime.startsWith("image/")) {
       openFile(uri, mime, false);
       return;
@@ -595,7 +714,7 @@ public class MainActivity extends AppCompatActivity {
       if (c == null || c.getItemCount() == 0) return "";
       CharSequence seq = c.getItemAt(0).coerceToText(this);
       if (seq == null) return "";
-      List<String> urls = Tt.links(seq.toString());
+      List<String> urls = MediaLinks.links(seq.toString());
       return urls.isEmpty() ? "" : urls.get(0);
     } catch (Exception ignored) {
       return "";
@@ -614,6 +733,9 @@ public class MainActivity extends AppCompatActivity {
     }
     String found = readClipboardTikTokUrl();
     detectedClipboardUrl = found;
+    if (!found.isEmpty()) {
+      updatePlatformBadge(findViewById(R.id.clipboard_platform), MediaLinks.platform(found));
+    }
     vis(R.id.clipboard_card, !found.isEmpty());
   }
 
@@ -631,7 +753,7 @@ public class MainActivity extends AppCompatActivity {
   void shared(Intent i) {
     String t = i.getStringExtra(Intent.EXTRA_TEXT);
     if (t == null) return;
-    List<String> urls = Tt.links(t);
+    List<String> urls = MediaLinks.links(t);
     if (urls.isEmpty()) {
       link.setText(t);
       return;
@@ -898,7 +1020,7 @@ public class MainActivity extends AppCompatActivity {
       status.setText(R.string.bad);
       return;
     }
-    List<String> urls = Tt.links(entered);
+    List<String> urls = MediaLinks.links(entered);
     if (urls.isEmpty()) {
       link.setText("");
       status.setText("");
@@ -930,27 +1052,49 @@ public class MainActivity extends AppCompatActivity {
       int queued = 0;
       for (String u : queue) {
         try {
-          JSONObject item = fetchItem(u);
-          String baseName = Tt.safeFileName(
-              item.getJSONObject("author").optString("uniqueId", "tiktok"),
-              item.optString("desc", ""),
-              item.optString("id", "video"));
-          if ("mp3".equals(fmt)) {
-            save(item.getJSONObject("music").getString("playUrl"), baseName + ".mp3");
-            queued++;
-          } else if (item.has("imagePost")) {
-            JSONArray a = item.getJSONObject("imagePost").getJSONArray("images");
-            for (int i = 0; i < a.length(); i++) {
-              save(a.getJSONObject(i).getJSONObject("imageURL").getJSONArray("urlList").getString(0),
-                  baseName + "_" + (i + 1) + ".jpg");
+          if (MediaLinks.isTikTok(u)) {
+            try {
+              JSONObject item = fetchItem(u);
+              String baseName = Tt.safeFileName(
+                  item.getJSONObject("author").optString("uniqueId", "tiktok"),
+                  item.optString("desc", ""),
+                  item.optString("id", "video"));
+              if ("mp3".equals(fmt)) {
+                save(item.getJSONObject("music").getString("playUrl"), baseName + ".mp3");
+              } else if (item.has("imagePost")) {
+                JSONArray a = item.getJSONObject("imagePost").getJSONArray("images");
+                for (int i = 0; i < a.length(); i++) {
+                  save(a.getJSONObject(i).getJSONObject("imageURL").getJSONArray("urlList").getString(0),
+                      baseName + "_" + (i + 1) + ".jpg");
+                }
+              } else {
+                JSONObject video = item.getJSONObject("video");
+                String vUrl = "best".equals(qual) ? video.optString("best", video.optString("playAddr"))
+                    : "low".equals(qual) ? video.optString("low", video.optString("playAddr"))
+                    : video.optString("playAddr", video.optString("best"));
+                save(vUrl, baseName + ".mp4");
+              }
+              queued++;
+              continue;
+            } catch (Exception ttErr) {
+              Log.w("Kadro", "TikTok parser fallback to yt-dlp for queue item", ttErr);
             }
-            queued++;
-          } else {
-            JSONObject video = item.getJSONObject("video");
-            String vUrl = "best".equals(qual) ? video.optString("best", video.optString("playAddr"))
-                : "low".equals(qual) ? video.optString("low", video.optString("playAddr"))
-                : video.optString("playAddr", video.optString("best"));
-            save(vUrl, baseName + ".mp4");
+          }
+          if (waitForYtdlReady()) {
+            YoutubeDLRequest infoReq = new YoutubeDLRequest(u);
+            infoReq.addOption("--no-playlist");
+            VideoInfo vi = YoutubeDL.getInstance().getInfo(infoReq);
+            String ext = "mp3".equals(fmt) ? "mp3" : "mp4";
+            String baseName = Tt.safeFileName(
+                vi.getUploader() != null ? vi.getUploader() : MediaLinks.platform(u).toLowerCase(Locale.ROOT),
+                vi.getTitle() != null ? vi.getTitle() : "",
+                vi.getId() != null ? vi.getId() : "media");
+            File outDir = new File(Environment.getExternalStoragePublicDirectory(dir("." + ext)), "Kadro");
+            if (!outDir.exists()) outDir.mkdirs();
+            YoutubeDLRequest dlReq = buildYtdlDownloadRequest(u, fmt, qual, outDir, baseName);
+            YoutubeDL.getInstance().execute(dlReq, "q_" + System.nanoTime(), null);
+            File saved = findDownloadedFile(outDir, baseName, ext);
+            if (saved != null) registerYtdlFile(saved, ext);
             queued++;
           }
         } catch (Exception e) {
@@ -981,6 +1125,12 @@ public class MainActivity extends AppCompatActivity {
     setChipLabel(R.id.quality_low, R.string.quality_low, video.optString("lowLabel", ""), video.optLong("lowSize", 0));
   }
 
+  void updateYtdlQualityChipLabels() {
+    ((Chip) findViewById(R.id.quality_best)).setText(R.string.youtube_quality_best);
+    ((Chip) findViewById(R.id.quality_medium)).setText(R.string.youtube_quality_medium);
+    ((Chip) findViewById(R.id.quality_low)).setText(R.string.youtube_quality_low);
+  }
+
   void setChipLabel(int chipId, int baseRes, String resLabel, long sizeBytes) {
     StringBuilder sb = new StringBuilder(resLabel.isEmpty() ? getString(baseRes) : resLabel);
     if (sizeBytes > 0) sb.append(" • ").append(android.text.format.Formatter.formatShortFileSize(this, sizeBytes));
@@ -996,6 +1146,15 @@ public class MainActivity extends AppCompatActivity {
   void showDownloadScreen(String url) {
     pendingUrl = url;
     pendingMedia = null;
+    pendingVideoInfo = null;
+    lastYtdlFile = null;
+    lastYtdlMime = null;
+    activeDownloadId = -1;
+    pendingPlatform = MediaLinks.platform(url);
+    updatePlatformBadge(findViewById(R.id.download_platform), pendingPlatform);
+    TextView dur = findViewById(R.id.download_duration);
+    dur.setText("");
+    dur.setVisibility(View.GONE);
     resetQualityChipLabels();
     ((TextView) findViewById(R.id.download_name)).setText(R.string.preparing);
     ((TextView) findViewById(R.id.download_error)).setVisibility(View.GONE);
@@ -1018,6 +1177,7 @@ public class MainActivity extends AppCompatActivity {
   void closeDownloadScreen() {
     autoStartOnReady = false;
     monitorGeneration++;
+    cancelActiveYtdl();
     releasePlayer();
     if (p.getBoolean("rich_animation", true))
       TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialSharedAxis(MaterialSharedAxis.X, false));
@@ -1204,13 +1364,12 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void openCompletedFile(boolean inFiles) {
-    DownloadManager dm = getSystemService(DownloadManager.class);
-    Uri uri = dm.getUriForDownloadedFile(activeDownloadId);
+    Uri uri = getActiveCompletedUri();
     if (uri == null) {
       toast(R.string.later);
       return;
     }
-    openFile(uri, dm.getMimeTypeForDownloadedFile(activeDownloadId), inFiles);
+    openFile(uri, getActiveCompletedMime(), inFiles);
   }
 
   void openFile(Uri uri, String mimeType, boolean inFiles) {
@@ -1247,13 +1406,12 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void shareCompletedFile() {
-    DownloadManager dm = getSystemService(DownloadManager.class);
-    Uri uri = dm.getUriForDownloadedFile(activeDownloadId);
+    Uri uri = getActiveCompletedUri();
     if (uri == null) {
       toast(R.string.later);
       return;
     }
-    shareFile(uri, dm.getMimeTypeForDownloadedFile(activeDownloadId), getString(R.string.download_title));
+    shareFile(uri, getActiveCompletedMime(), getString(R.string.download_title));
   }
 
   void shareFile(Uri uri, String mimeType, String title) {
@@ -1270,9 +1428,18 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void copyCaption() {
-    String caption = pendingMedia == null ? "" : pendingMedia.optString("desc");
+    String caption = "";
+    if (pendingMedia != null) {
+      caption = pendingMedia.optString("desc", "");
+    } else if (pendingVideoInfo != null) {
+      if (pendingVideoInfo.getDescription() != null && !pendingVideoInfo.getDescription().isEmpty()) {
+        caption = pendingVideoInfo.getDescription();
+      } else if (pendingVideoInfo.getTitle() != null) {
+        caption = pendingVideoInfo.getTitle();
+      }
+    }
     if (caption.isEmpty()) {
-      toast(R.string.no_caption);
+      toast(R.string.copy_caption_empty);
       return;
     }
     getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Kadro caption", caption));
@@ -1281,7 +1448,11 @@ public class MainActivity extends AppCompatActivity {
 
   void startNewLink() {
     pendingMedia = null;
+    pendingVideoInfo = null;
+    lastYtdlFile = null;
+    lastYtdlMime = null;
     activeDownloadId = -1;
+    cancelActiveYtdl();
     autoStartOnReady = false;
     monitorGeneration++;
     link.setText("");
@@ -1296,18 +1467,84 @@ public class MainActivity extends AppCompatActivity {
     link.requestFocus();
   }
 
+  boolean waitForYtdlReady() {
+    long deadline = SystemClock.elapsedRealtime() + 15000L;
+    while (!ytdlInitDone && SystemClock.elapsedRealtime() < deadline) {
+      try { Thread.sleep(200); } catch (InterruptedException ignored) { return false; }
+    }
+    return ytdlReady;
+  }
+
+  void loadPreviewBitmap(String coverUrl) {
+    if (coverUrl == null || coverUrl.isEmpty()) return;
+    try (InputStream in = new URL(coverUrl).openStream()) {
+      Bitmap bm = BitmapFactory.decodeStream(in);
+      if (bm != null) {
+        runOnUiThread(() -> ((ImageView) findViewById(R.id.download_preview)).setImageBitmap(bm));
+      }
+    } catch (Exception ignored) {
+    }
+  }
+
   void prepareMedia(String url) {
+    boolean isTikTok = MediaLinks.isTikTok(url);
+    Exception firstTikTokError = null;
+    if (isTikTok) {
+      try {
+        JSONObject item = fetchItem(url);
+        pendingMedia = item;
+        pendingVideoInfo = null;
+        String titleValue = item.optString("desc");
+        if (titleValue.isEmpty()) titleValue = item.getJSONObject("author").getString("uniqueId");
+        final String title = titleValue;
+        JSONObject video = item.optJSONObject("video");
+        final String cover = video != null ? video.optString("cover", "") : "";
+        runOnUiThread(() -> {
+          ((TextView) findViewById(R.id.download_name)).setText(title);
+          findViewById(R.id.download_duration).setVisibility(View.GONE);
+          updateQualityChipLabels(item);
+          updateQualitySectionVisibility();
+          findViewById(R.id.download_start).setEnabled(true);
+          if (autoStartOnReady) {
+            autoStartOnReady = false;
+            startDownload();
+          }
+        });
+        loadPreviewBitmap(cover);
+        return;
+      } catch (Exception e) {
+        firstTikTokError = e;
+        Log.w("Kadro", "TikTok parser failed, trying yt-dlp fallback", e);
+      }
+    }
+
     try {
-      JSONObject item = fetchItem(url);
-      pendingMedia = item;
-      String titleValue = item.optString("desc");
-      if (titleValue.isEmpty()) titleValue = item.getJSONObject("author").getString("uniqueId");
-      final String title = titleValue;
-      JSONObject video = item.optJSONObject("video");
-      final String cover = video != null ? video.optString("cover", "") : "";
+      if (!ytdlInitDone) {
+        runOnUiThread(() -> ((TextView) findViewById(R.id.download_name)).setText(R.string.engine_initializing));
+      }
+      if (!waitForYtdlReady()) {
+        throw new IOException("yt-dlp engine unavailable");
+      }
+      YoutubeDLRequest req = new YoutubeDLRequest(url);
+      req.addOption("--no-playlist");
+      VideoInfo info = YoutubeDL.getInstance().getInfo(req);
+      pendingVideoInfo = info;
+      pendingMedia = null;
+      final String title = (info.getTitle() != null && !info.getTitle().isEmpty())
+          ? info.getTitle()
+          : (info.getUploader() != null && !info.getUploader().isEmpty() ? info.getUploader() : pendingPlatform);
+      final String durText = formatDuration(info.getDuration());
+      final String thumb = info.getThumbnail() != null ? info.getThumbnail() : "";
       runOnUiThread(() -> {
         ((TextView) findViewById(R.id.download_name)).setText(title);
-        updateQualityChipLabels(item);
+        TextView durView = findViewById(R.id.download_duration);
+        if (!durText.isEmpty()) {
+          durView.setText(durText);
+          durView.setVisibility(View.VISIBLE);
+        } else {
+          durView.setVisibility(View.GONE);
+        }
+        updateYtdlQualityChipLabels();
         updateQualitySectionVisibility();
         findViewById(R.id.download_start).setEnabled(true);
         if (autoStartOnReady) {
@@ -1315,26 +1552,22 @@ public class MainActivity extends AppCompatActivity {
           startDownload();
         }
       });
-      if (!cover.isEmpty()) {
-        try (InputStream in = new URL(cover).openStream()) {
-          Bitmap bm = BitmapFactory.decodeStream(in);
-          runOnUiThread(() -> {
-            if (bm != null) ((ImageView) findViewById(R.id.download_preview)).setImageBitmap(bm);
-          });
-        } catch (Exception ignored) {
-        }
-      }
+      loadPreviewBitmap(thumb);
     } catch (Exception e) {
       Log.e("Kadro", "Media preparation failed", e);
-      String reason = e.getMessage();
-      if (reason == null || reason.isEmpty()) reason = e.getClass().getSimpleName();
+      Exception shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
+      String reason = shown.getMessage();
+      if (reason == null || reason.isEmpty()) reason = shown.getClass().getSimpleName();
       if (reason.length() > 450) reason = reason.substring(0, 450);
       final String detail = reason;
+      final boolean isYtdlErr = !isTikTok || ytdlReady;
       runOnUiThread(() -> {
         pendingMedia = null;
+        pendingVideoInfo = null;
         autoStartOnReady = false;
         ((TextView) findViewById(R.id.download_name)).setText(R.string.preview_unavailable_title);
-        ((TextView) findViewById(R.id.download_error)).setText(getString(R.string.preview_unavailable, detail));
+        ((TextView) findViewById(R.id.download_error)).setText(
+            getString(isYtdlErr ? R.string.preview_unavailable_ytdl : R.string.preview_unavailable, detail));
         findViewById(R.id.download_error).setVisibility(View.VISIBLE);
         findViewById(R.id.download_start).setEnabled(false);
       });
@@ -1368,9 +1601,151 @@ public class MainActivity extends AppCompatActivity {
     return Tt.item(buf.toString("UTF-8"), responseHost, responseCode, contentType);
   }
 
+  YoutubeDLRequest buildYtdlDownloadRequest(String url, String fmt, String qual, File outDir, String baseName) {
+    YoutubeDLRequest request = new YoutubeDLRequest(url);
+    request.addOption("--no-playlist");
+    request.addOption("-o", new File(outDir, baseName + ".%(ext)s").getAbsolutePath());
+    if ("mp3".equals(fmt)) {
+      request.addOption("-x");
+      request.addOption("--audio-format", "mp3");
+      request.addOption("--audio-quality", "0");
+    } else {
+      String selector;
+      if ("best".equals(qual)) {
+        selector = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b";
+      } else if ("low".equals(qual)) {
+        selector = "bv*[height<=480][ext=mp4]+ba[ext=m4a]/b[height<=480][ext=mp4]/b";
+      } else {
+        selector = "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b";
+      }
+      request.addOption("-f", selector);
+      request.addOption("--merge-output-format", "mp4");
+    }
+    return request;
+  }
+
+  File findDownloadedFile(File outDir, String baseName, String ext) {
+    File exact = new File(outDir, baseName + "." + ext);
+    if (exact.exists() && exact.length() > 0) return exact;
+    File[] matches = outDir.listFiles((d, name) -> name.startsWith(baseName + "."));
+    if (matches != null && matches.length > 0) {
+      File newest = matches[0];
+      for (File f : matches) {
+        if (f.lastModified() > newest.lastModified()) newest = f;
+      }
+      return newest;
+    }
+    return null;
+  }
+
+  long registerYtdlFile(File file, String ext) {
+    String mime = "mp3".equals(ext) ? "audio/mpeg" : "video/mp4";
+    lastYtdlFile = file;
+    lastYtdlMime = mime;
+    try {
+      MediaScannerConnection.scanFile(this, new String[]{file.getAbsolutePath()}, new String[]{mime}, null);
+    } catch (Exception ignored) {}
+    try {
+      DownloadManager dm = getSystemService(DownloadManager.class);
+      long id = dm.addCompletedDownload(file.getName(), "Kadro", true, mime, file.getAbsolutePath(), file.length(), true);
+      if (id >= 0) return id;
+    } catch (Exception e) {
+      Log.w("Kadro", "addCompletedDownload skipped", e);
+    }
+    return -1;
+  }
+
+  void startYtdlDownload(long gen) {
+    final VideoInfo info = pendingVideoInfo;
+    final String url = pendingUrl;
+    final String fmt = downloadFormat;
+    final String qual = downloadQuality;
+    final String ext = "mp3".equals(fmt) ? "mp3" : "mp4";
+    final String processId = "kadro_" + gen;
+    activeYtdlProcessId = processId;
+    new Thread(() -> {
+      try {
+        String author = info.getUploader() != null && !info.getUploader().isEmpty()
+            ? info.getUploader() : pendingPlatform.toLowerCase(Locale.ROOT);
+        String title = info.getTitle() != null ? info.getTitle() : "";
+        String idStr = info.getId() != null ? info.getId() : "media";
+        String baseName = Tt.safeFileName(author, title, idStr);
+        File outDir = new File(Environment.getExternalStoragePublicDirectory(dir("." + ext)), "Kadro");
+        if (!outDir.exists()) outDir.mkdirs();
+        YoutubeDLRequest request = buildYtdlDownloadRequest(url, fmt, qual, outDir, baseName);
+        YoutubeDL.getInstance().execute(request, processId, (progress, etaInSeconds, line) -> {
+          if (monitorGeneration != gen) return;
+          final int pct = (int) Math.max(0, Math.min(100, progress));
+          final long eta = etaInSeconds;
+          runOnUiThread(() -> {
+            com.google.android.material.progressindicator.LinearProgressIndicator bar =
+                findViewById(R.id.download_progress);
+            if (progress >= 0) {
+              bar.setIndeterminate(false);
+              bar.setProgressCompat(pct, true);
+              ((TextView) findViewById(R.id.download_progress_text)).setText(pct + "%");
+            } else {
+              bar.setIndeterminate(true);
+              ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.downloading);
+            }
+            TextView remaining = findViewById(R.id.download_remaining);
+            if (eta > 0 && eta < 3600) {
+              remaining.setText(formatEta(eta));
+            } else {
+              remaining.setText(R.string.size_unknown);
+            }
+          });
+        });
+        if (monitorGeneration != gen) return;
+        File saved = findDownloadedFile(outDir, baseName, ext);
+        if (saved == null) throw new IOException("Output file not found");
+        long dmId = registerYtdlFile(saved, ext);
+        activeDownloadId = dmId;
+        runOnUiThread(() -> {
+          Button startBtn = findViewById(R.id.download_start);
+          startBtn.setText(R.string.download_now);
+          startBtn.setVisibility(View.GONE);
+          startBtn.setEnabled(false);
+          findViewById(R.id.download_actions).setVisibility(View.VISIBLE);
+          com.google.android.material.progressindicator.LinearProgressIndicator bar =
+              findViewById(R.id.download_progress);
+          bar.setIndeterminate(false);
+          bar.setProgressCompat(100, true);
+          ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.ok);
+          ((TextView) findViewById(R.id.download_remaining)).setText("");
+          refreshRecentDownloads();
+        });
+      } catch (Throwable e) {
+        if (monitorGeneration != gen) return;
+        Log.e("Kadro", "yt-dlp download failed", e);
+        runOnUiThread(() -> {
+          Button btn = findViewById(R.id.download_start);
+          btn.setText(R.string.download_retry);
+          btn.setVisibility(View.VISIBLE);
+          btn.setEnabled(true);
+          ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.fail);
+          ((TextView) findViewById(R.id.download_remaining)).setText("");
+        });
+      } finally {
+        if (processId.equals(activeYtdlProcessId)) activeYtdlProcessId = null;
+      }
+    }).start();
+  }
+
   void startDownload() {
-    if (pendingMedia == null) {
+    if (pendingMedia == null && pendingVideoInfo == null) {
       toast(R.string.wait);
+      return;
+    }
+    if (pendingVideoInfo != null) {
+      final long gen = ++monitorGeneration;
+      findViewById(R.id.download_progress_card).setVisibility(View.VISIBLE);
+      findViewById(R.id.download_actions).setVisibility(View.GONE);
+      Button startBtn = findViewById(R.id.download_start);
+      startBtn.setEnabled(false);
+      startBtn.setText(R.string.download_now);
+      ((TextView) findViewById(R.id.download_remaining)).setText(R.string.size_unknown);
+      startYtdlDownload(gen);
       return;
     }
     final long gen = ++monitorGeneration;

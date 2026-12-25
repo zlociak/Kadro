@@ -1,6 +1,24 @@
 # Third-Party Open-Source Notices
 
-Kadro uses the following open-source libraries:
+Kadro uses the following open-source libraries and tools:
+
+## youtubedl-android
+- **Authors:** yausername, JunkFood02 & contributors
+- **Source:** https://github.com/yausername/youtubedl-android
+- **License:** GNU General Public License v3.0 (GPL-3.0)
+- **Usage:** Multi-platform download engine wrapper for **yt-dlp** and **FFmpeg** on Android.
+
+## yt-dlp
+- **Authors:** yt-dlp contributors
+- **Source:** https://github.com/yt-dlp/yt-dlp
+- **License:** The Unlicense
+- **Usage:** Extracts video, audio, and metadata from YouTube, TikTok, Instagram, Facebook, and more.
+
+## FFmpeg
+- **Authors:** FFmpeg developers
+- **Source:** https://ffmpeg.org/
+- **License:** GPL-3.0-or-later / LGPL-2.1-or-later
+- **Usage:** Merges high-resolution video + audio streams (e.g. YouTube 1080p) and extracts MP3 audio.
 
 ## AndroidX Media3 (ExoPlayer)
 - **Author:** Google LLC / Android Open Source Project

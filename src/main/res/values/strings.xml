@@ -3,8 +3,8 @@
   <string name="code">en</string>
   <string name="home">Download</string>
   <string name="settings">Settings</string>
-  <string name="sub">Save TikToks to your phone</string>
-  <string name="hint">TikTok link</string>
+  <string name="sub">Save videos &amp; audio to your phone</string>
+  <string name="hint">TikTok, YouTube, Instagram or Facebook link</string>
   <string name="video">Video</string>
   <string name="audio">Audio</string>
   <string name="go">Download</string>
@@ -21,7 +21,7 @@
   <string name="green">Green</string>
   <string name="pink">Pink</string>
   <string name="done">Done</string>
-  <string name="bad">Paste a tiktok.com link</string>
+  <string name="bad">Paste a TikTok, YouTube, Instagram or Facebook link</string>
   <string name="wait">Searching…</string>
   <string name="ok">Download started</string>
   <string name="fail">Could not download. Try again.</string>
@@ -49,17 +49,17 @@
   <string name="settings_info">About</string>
   <string name="about_image_description">FreeApp artwork: no tracking, no ads, no distractions</string>
   <string name="about_title">Kadro, made to stay simple</string>
-  <string name="about_summary">A lightweight way to save TikTok videos to your device.</string>
+  <string name="about_summary">A lightweight way to save videos, audio and photos from TikTok, YouTube, Instagram and Facebook.</string>
   <string name="about_creator_title">Who makes Kadro?</string>
   <string name="about_creator_text">Kadro is an independent project maintained by zlociak.</string>
   <string name="about_ai_title">Made with AI assistance</string>
   <string name="about_ai_text">AI tools helped with parts of the project. They supported the work; they did not create or maintain the app on their own.</string>
   <string name="about_privacy_title">No ads. No analytics.</string>
-  <string name="about_privacy_text">Kadro has no advertising or analytics. It connects to TikTok services to process downloads and GitHub to check for updates. Download only content you have permission to save.</string>
+  <string name="about_privacy_text">Kadro has no advertising or analytics. It connects directly to the selected platform to process downloads and GitHub to check for updates. Download only content you have permission to save.</string>
   <string name="about_source">View the project on GitHub</string>
   <string name="about_open_fail">Could not open the project link.</string>
   <string name="about_version">Version %1$s</string>
-  <string name="home_hint">Paste a TikTok link to continue</string>
+  <string name="home_hint">Paste a link from TikTok, YouTube, Instagram or Facebook</string>
   <string name="continue_download">Continue</string>
   <string name="download_title">Download</string>
   <string name="download_preview">Media preview</string>
@@ -81,12 +81,12 @@
   <string name="teal">Teal</string>
   <string name="orange">Orange</string>
   <string name="slate">Slate</string>
-  <string name="about_engine">Download engine: Kadro media parser; app version: %1$s</string>
+  <string name="about_engine">Download engine: Kadro parser + yt-dlp/FFmpeg; app version: %1$s</string>
   <string name="preview_unavailable_title">Preview unavailable</string>
   <string name="preview_unavailable">TikTok returned a page without usable video details (%1$s). This does not mean the video is private; the request may have been blocked or the page format may have changed.</string>
   <string name="download_failed">Download failed (reason %1$d)</string>
   <string name="paste_button">Paste from clipboard</string>
-  <string name="invalid_removed">Removed text because it is not a TikTok link</string>
+  <string name="invalid_removed">Removed text because it is not a supported media link</string>
   <string name="undo">Undo</string>
   <string name="choose_language">Choose language</string>
   <string name="language_selected">%1$s</string>
@@ -97,9 +97,9 @@
   <string name="caption_copied">Caption copied</string>
   <string name="no_caption">This video has no caption</string>
   <string name="open_fail">No suitable app could open this file</string>
-  <string name="clipboard_no_link">Clipboard does not contain a TikTok link</string>
-  <string name="pasted">TikTok link pasted</string>
-  <string name="auto_paste">Auto-paste TikTok link on open</string>
+  <string name="clipboard_no_link">Clipboard does not contain a supported link</string>
+  <string name="pasted">Link pasted</string>
+  <string name="auto_paste">Auto-paste supported link on open</string>
   <string name="download_cover">Cover</string>
   <string name="cover_unavailable">Cover image unavailable</string>
   <string name="freeapp_subtitle">Free, open-source, no ads</string>
@@ -110,7 +110,7 @@
   <string name="carousel_done">Downloaded %1$d photos</string>
   <string name="retrying_fallback">Trying backup link…</string>
   <string name="download_retry">Retry download</string>
-  <string name="clipboard_detected">TikTok link detected in clipboard</string>
+  <string name="clipboard_detected">Link detected in clipboard</string>
   <string name="clipboard_use">Open</string>
   <string name="clear_input">Clear link</string>
   <string name="queue_download_all">Download all</string>
@@ -147,5 +147,18 @@
   <string name="trash_manual_hint">On Android 10 or older, please delete files in the Files app.</string>
   <string name="history_search_hint">Search files or authors…</string>
   <string name="about_oss_title">Open-source libraries</string>
-  <string name="about_oss_text">Built-in player powered by AndroidX Media3 (ExoPlayer) by Google LLC — Apache License 2.0.\nUI powered by Material Components for Android — Apache License 2.0.</string>
+  <string name="about_oss_text">Built-in player powered by AndroidX Media3 (ExoPlayer) by Google LLC — Apache License 2.0.
+Multi-platform engine powered by youtubedl-android (GPL-3.0), yt-dlp (Unlicense) and FFmpeg (GPL-3.0).
+UI powered by Material Components for Android — Apache License 2.0.</string>
+  <string name="update_engine">Update download engine (yt-dlp)</string>
+  <string name="engine_updating">Updating download engine (yt-dlp)…</string>
+  <string name="engine_updated">Download engine updated</string>
+  <string name="engine_up_to_date">Download engine is already up to date</string>
+  <string name="engine_update_fail">Could not update download engine</string>
+  <string name="engine_initializing">Initializing download engine…</string>
+  <string name="youtube_quality_best">Best (up to 1080p+)</string>
+  <string name="youtube_quality_medium">HD (720p)</string>
+  <string name="youtube_quality_low">Compact (480p)</string>
+  <string name="preview_unavailable_ytdl">Could not load media details (%1$s). Try updating yt-dlp in Settings.</string>
+  <string name="copy_caption_empty">This item has no description</string>
 </resources>
