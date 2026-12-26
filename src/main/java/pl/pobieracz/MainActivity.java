@@ -1093,7 +1093,7 @@ public class MainActivity extends AppCompatActivity {
       pb.environment().put("LD_LIBRARY_PATH",
           libDir.getAbsolutePath() + (prev != null && !prev.isEmpty() ? (":" + prev) : ""));
     }
-    Process proc = pb.start();
+    java.lang.Process proc = pb.start();
     StringBuilder out = new StringBuilder();
     try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
       String line;
