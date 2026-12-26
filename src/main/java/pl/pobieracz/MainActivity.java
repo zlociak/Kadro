@@ -248,16 +248,24 @@ public class MainActivity extends AppCompatActivity {
     wifi.setChecked(p.getBoolean("wifi", false));
     wifi.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("wifi", on).apply());
     BottomNavigationView nav = findViewById(R.id.nav);
-    nav.setOnItemSelectedListener(i -> { show(i.getItemId()); return true; });
     step = b != null ? b.getInt("step") : p.getBoolean("setup", false) || getIntent().hasExtra(Intent.EXTRA_TEXT) ? -1 : 0;
-    nav.setSelectedItemId(step >= 0 ? R.id.n_cfg : b == null ? R.id.n_home : b.getInt("tab"));
-    show(nav.getSelectedItemId());
+    int initialTab = step >= 0 ? R.id.n_cfg : b == null ? R.id.n_home : b.getInt("tab");
+    nav.setSelectedItemId(initialTab);
+    nav.setOnItemSelectedListener(i -> { show(i.getItemId(), true); return true; });
     findViewById(R.id.done).setOnClickListener(v -> {
-      if (step < 2) step++;
-      else { step = -1; p.edit().putBoolean("setup", true).apply(); nav.setSelectedItemId(R.id.n_home); }
-      wizard();
+      if (step < 2) {
+        step++;
+        wizard();
+      } else {
+        step = -1;
+        p.edit().putBoolean("setup", true).apply();
+        wizard();
+        nav.setSelectedItemId(R.id.n_home);
+      }
     });
+    show(initialTab, false);
     wizard();
+    uiReady = true;
     for (int id : new int[]{R.id.gallery, R.id.instant, R.id.auto_paste}) {
       CompoundButton sw = findViewById(id);
       String key = id == R.id.gallery ? "gallery" : id == R.id.instant ? "instant" : "auto_paste";
@@ -429,9 +437,12 @@ public class MainActivity extends AppCompatActivity {
     super.onResume();
     if (step < 0 && findViewById(R.id.download_screen).getVisibility() != View.VISIBLE
         && findViewById(R.id.player_overlay).getVisibility() != View.VISIBLE) {
-      findViewById(R.id.nav).setVisibility(View.VISIBLE);
-      findViewById(R.id.title).setVisibility(View.VISIBLE);
-      show(tab);
+      ensureChromeVisible();
+      if (tab == R.id.n_cfg) {
+        vis(R.id.settings_tabs, true);
+        vis(R.id.done, false);
+        vis(R.id.welcome, false);
+      }
       maybeAutoPaste();
       checkClipboardBanner();
       refreshLinkHistoryButton();
@@ -616,8 +627,7 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.player_overlay).setVisibility(View.GONE);
     boolean onDownload = findViewById(R.id.download_screen).getVisibility() == View.VISIBLE;
     if (!onDownload) {
-      findViewById(R.id.nav).setVisibility(View.VISIBLE);
-      findViewById(R.id.title).setVisibility(View.VISIBLE);
+      ensureChromeVisible();
       if (downloadBackCallback != null) downloadBackCallback.setEnabled(false);
     }
   }
@@ -1021,6 +1031,8 @@ public class MainActivity extends AppCompatActivity {
   }
 
   int step = -1;
+  boolean uiReady = false;
+  static final String FB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
   void refreshLanguagePicker() {
     LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();
@@ -1100,7 +1112,7 @@ public class MainActivity extends AppCompatActivity {
       public void onTabSelected(TabLayout.Tab tab) {
         if (step < 0) {
           p.edit().putInt("settings_tab", tab.getPosition()).apply();
-          showSettingsPage(tab.getPosition());
+          showSettingsPage(tab.getPosition(), uiReady);
         }
       }
       public void onTabUnselected(TabLayout.Tab tab) {}
@@ -1111,7 +1123,16 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void showSettingsPage(int page) {
-    TransitionManager.beginDelayedTransition(findViewById(R.id.settings_content), new MaterialFadeThrough());
+    showSettingsPage(page, uiReady);
+  }
+
+  void showSettingsPage(int page, boolean animate) {
+    View content = findViewById(R.id.settings_content);
+    View prefs = findViewById(R.id.prefs);
+    TransitionManager.endTransitions((android.view.ViewGroup) content);
+    if (animate && prefs.getVisibility() == View.VISIBLE && step < 0 && p.getBoolean("rich_animation", true)) {
+      TransitionManager.beginDelayedTransition((android.view.ViewGroup) content, new MaterialFadeThrough());
+    }
     boolean general = page == 0;
     boolean appearance = page == 1;
     boolean info = page == 2;
@@ -1123,7 +1144,14 @@ public class MainActivity extends AppCompatActivity {
     vis(R.id.c_about, info);
     vis(R.id.welcome, false);
     vis(R.id.done, false);
-    ((ScrollView) findViewById(R.id.prefs_scroll)).smoothScrollTo(0, 0);
+    ((ScrollView) findViewById(R.id.prefs_scroll)).scrollTo(0, 0);
+  }
+
+  void ensureChromeVisible() {
+    View nav = findViewById(R.id.nav);
+    View title = findViewById(R.id.title);
+    if (nav != null) { nav.setAlpha(1f); nav.setTranslationX(0f); nav.setTranslationY(0f); nav.setVisibility(View.VISIBLE); }
+    if (title != null) { title.setAlpha(1f); title.setTranslationX(0f); title.setTranslationY(0f); title.setVisibility(View.VISIBLE); }
   }
 
   void installCrashLogger() {
@@ -1253,23 +1281,29 @@ public class MainActivity extends AppCompatActivity {
   void vis(int id, boolean on) { findViewById(id).setVisibility(on ? View.VISIBLE : View.GONE); }
 
   void wizard() {
-    if (step >= 0)
-      TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialSharedAxis(MaterialSharedAxis.X, true));
-    vis(R.id.welcome, step == 0);
-    vis(R.id.settings_tabs, step < 0);
-    vis(R.id.done, step >= 0);
-    vis(R.id.nav, step < 0);
-    vis(R.id.title, step < 0);
+    android.view.ViewGroup root = findViewById(R.id.root);
+    TransitionManager.endTransitions(root);
+    if (uiReady && step >= 0 && p.getBoolean("rich_animation", true))
+      TransitionManager.beginDelayedTransition(root, new MaterialSharedAxis(MaterialSharedAxis.X, true));
     if (step < 0) {
-      showSettingsPage(p.getInt("settings_tab", 0));
+      vis(R.id.welcome, false);
+      vis(R.id.done, false);
+      vis(R.id.settings_tabs, true);
+      ensureChromeVisible();
+      showSettingsPage(p.getInt("settings_tab", 0), false);
     } else {
+      vis(R.id.welcome, step == 0);
+      vis(R.id.settings_tabs, false);
+      vis(R.id.done, true);
+      vis(R.id.nav, false);
+      vis(R.id.title, false);
       vis(R.id.c_lang, step == 1);
       for (int id : new int[]{R.id.c_theme, R.id.c_color}) vis(id, step == 2);
       vis(R.id.general_card, false);
       vis(R.id.c_autoclean, false);
       vis(R.id.c_about, false);
+      ((Button) findViewById(R.id.done)).setText(step < 2 ? R.string.next : R.string.done);
     }
-    ((Button) findViewById(R.id.done)).setText(step < 2 ? R.string.next : R.string.done);
   }
 
   String dir(String n) {
@@ -1278,12 +1312,17 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void show(int id) {
-    if (p.getBoolean("rich_animation", true))
-      TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialFadeThrough());
+    show(id, uiReady);
+  }
+
+  void show(int id, boolean animate) {
+    android.view.ViewGroup root = findViewById(R.id.root);
+    TransitionManager.endTransitions(root);
+    if (animate && uiReady && step < 0 && p.getBoolean("rich_animation", true))
+      TransitionManager.beginDelayedTransition(root, new MaterialFadeThrough());
     tab = id;
     if (step < 0) {
-      findViewById(R.id.nav).setVisibility(View.VISIBLE);
-      findViewById(R.id.title).setVisibility(View.VISIBLE);
+      ensureChromeVisible();
     }
     releasePlayer();
     findViewById(R.id.download_screen).setVisibility(View.GONE);
@@ -1296,6 +1335,12 @@ public class MainActivity extends AppCompatActivity {
       checkClipboardBanner();
     }
     findViewById(R.id.prefs).setVisibility(id == R.id.n_cfg ? View.VISIBLE : View.GONE);
+    if (id == R.id.n_cfg && step < 0) {
+      vis(R.id.welcome, false);
+      vis(R.id.done, false);
+      vis(R.id.settings_tabs, true);
+      showSettingsPage(p.getInt("settings_tab", 0), false);
+    }
   }
 
   void submitLink() {
@@ -1490,13 +1535,14 @@ public class MainActivity extends AppCompatActivity {
     monitorGeneration++;
     cancelActiveYtdl();
     releasePlayer();
+    android.view.ViewGroup root = findViewById(R.id.root);
+    TransitionManager.endTransitions(root);
     if (p.getBoolean("rich_animation", true))
-      TransitionManager.beginDelayedTransition(findViewById(R.id.root), new MaterialSharedAxis(MaterialSharedAxis.X, false));
+      TransitionManager.beginDelayedTransition(root, new MaterialSharedAxis(MaterialSharedAxis.X, false));
     findViewById(R.id.download_screen).setVisibility(View.GONE);
     if (downloadBackCallback != null) downloadBackCallback.setEnabled(false);
     findViewById(R.id.home).setVisibility(View.VISIBLE);
-    findViewById(R.id.nav).setVisibility(View.VISIBLE);
-    findViewById(R.id.title).setVisibility(View.VISIBLE);
+    ensureChromeVisible();
     refreshRecentDownloads();
     checkClipboardBanner();
   }
@@ -1989,17 +2035,14 @@ public class MainActivity extends AppCompatActivity {
     }
   }
 
-  String unwrapFacebookLoginNext(String candidate) {
+  String cleanFacebookUrl(String candidate) {
     try {
-      if (candidate == null || !candidate.contains("/login")) return candidate;
-      Uri u = Uri.parse(candidate);
-      String next = u.getQueryParameter("next");
-      if (next == null || next.isEmpty()) return candidate;
-      Uri nu = Uri.parse(next);
-      // Rebuild without tracking params that confuse yt-dlp
+      if (candidate == null || candidate.isEmpty()) return candidate;
+      Uri nu = Uri.parse(candidate);
       Uri.Builder b = nu.buildUpon().clearQuery();
       for (String key : nu.getQueryParameterNames()) {
-        if ("rdid".equals(key) || "_fb_noscript".equals(key) || "share_url".equals(key)) continue;
+        if ("rdid".equals(key) || "_fb_noscript".equals(key) || "share_url".equals(key)
+            || "_rdr".equals(key) || "mibextid".equals(key) || "sfnsn".equals(key)) continue;
         String val = nu.getQueryParameter(key);
         if (val != null) b.appendQueryParameter(key, val);
       }
@@ -2009,50 +2052,130 @@ public class MainActivity extends AppCompatActivity {
     }
   }
 
-  String resolveFacebookUrl(String url) {
-    if (!MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))) return url;
-    String lower = url.toLowerCase(Locale.ROOT);
-    if (!lower.contains("/share/") && !lower.contains("fb.watch") && !lower.contains("fb.gg") && !lower.contains("/login")) {
-      return url;
+  String unwrapFacebookLoginNext(String candidate) {
+    String cur = candidate;
+    for (int i = 0; i < 3; i++) {
+      try {
+        if (cur == null || !cur.contains("/login")) break;
+        Uri u = Uri.parse(cur);
+        String next = u.getQueryParameter("next");
+        if (next == null || next.isEmpty()) break;
+        cur = cleanFacebookUrl(next);
+      } catch (Exception ignored) {
+        break;
+      }
     }
-    String current = unwrapFacebookLoginNext(url);
-    for (int hop = 0; hop < 5; hop++) {
+    return cleanFacebookUrl(cur);
+  }
+
+  String extractFacebookCanonicalFromHtml(String html) {
+    if (html == null || html.isEmpty()) return null;
+    String[] patterns = {
+      "<meta[^>]+property=[\"']og:url[\"'][^>]+content=[\"']([^\"']+)[\"']",
+      "<link[^>]+rel=[\"']canonical[\"'][^>]+href=[\"']([^\"']+)[\"']"
+    };
+    for (String pat : patterns) {
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile(pat, java.util.regex.Pattern.CASE_INSENSITIVE).matcher(html);
+      if (m.find()) {
+        String found = m.group(1).replace("&amp;", "&");
+        if (!found.contains("/login") && (found.contains("/reel/") || found.contains("/videos/") || found.contains("/watch") || found.contains("story.php"))) {
+          return cleanFacebookUrl(found);
+        }
+      }
+    }
+    return null;
+  }
+
+  void addStoryPhpCandidates(List<String> out, String u) {
+    try {
+      if (u == null || !u.contains("story.php")) return;
+      Uri uri = Uri.parse(u);
+      String fbid = uri.getQueryParameter("story_fbid");
+      String id = uri.getQueryParameter("id");
+      if (fbid != null && fbid.matches("\\d+")) {
+        if (id != null && id.matches("\\d+")) {
+          String vUrl = "https://www.facebook.com/" + id + "/videos/" + fbid + "/";
+          if (!out.contains(vUrl)) out.add(vUrl);
+        }
+        String wUrl = "https://www.facebook.com/watch/?v=" + fbid;
+        if (!out.contains(wUrl)) out.add(wUrl);
+        String rUrl = "https://www.facebook.com/reel/" + fbid + "/";
+        if (!out.contains(rUrl)) out.add(rUrl);
+      }
+    } catch (Exception ignored) {}
+  }
+
+  List<String> facebookCandidateUrls(String url) {
+    List<String> out = new ArrayList<>();
+    String cleaned = unwrapFacebookLoginNext(url);
+    String current = cleaned;
+    String htmlCanonical = null;
+    for (int hop = 0; hop < 6; hop++) {
       HttpURLConnection c = null;
       try {
         c = (HttpURLConnection) new URL(current).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setRequestMethod("GET");
-        c.setRequestProperty("User-Agent", UA);
-        c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+        c.setRequestProperty("User-Agent", FB_UA);
+        c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
         c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+        c.setRequestProperty("Sec-Fetch-Mode", "navigate");
         c.setConnectTimeout(10000);
         c.setReadTimeout(10000);
         int code = c.getResponseCode();
         String loc = c.getHeaderField("Location");
-        if (loc == null || loc.isEmpty() || (code < 300 || code >= 400)) break;
-        if (!loc.startsWith("http")) {
-          loc = new URL(new URL(current), loc).toString();
-        }
-        if (loc.contains("/login")) {
-          String unwrapped = unwrapFacebookLoginNext(loc);
-          if (!unwrapped.equals(loc) && !unwrapped.contains("/login")) {
-            return unwrapped;
+        if (loc != null && !loc.isEmpty() && code >= 300 && code < 400) {
+          if (!loc.startsWith("http")) loc = new URL(new URL(current), loc).toString();
+          if (loc.contains("/login")) {
+            String unwrapped = unwrapFacebookLoginNext(loc);
+            if (!unwrapped.equals(loc) && !unwrapped.contains("/login")) {
+              current = unwrapped;
+              break;
+            }
+            break;
           }
-          break;
+          current = cleanFacebookUrl(loc);
+          continue;
         }
-        current = loc;
+        if (code >= 200 && code < 300) {
+          BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
+          StringBuilder sb = new StringBuilder();
+          String line;
+          int read = 0;
+          while ((line = br.readLine()) != null && read < 120000) {
+            sb.append(line).append('\n');
+            read += line.length();
+          }
+          br.close();
+          htmlCanonical = extractFacebookCanonicalFromHtml(sb.toString());
+        }
+        break;
       } catch (Exception ignored) {
         break;
       } finally {
         if (c != null) c.disconnect();
       }
     }
-    return unwrapFacebookLoginNext(current);
+    String resolved = unwrapFacebookLoginNext(current);
+    if (htmlCanonical != null && !out.contains(htmlCanonical)) out.add(htmlCanonical);
+    if (resolved != null && !resolved.contains("/login") && !out.contains(resolved)) out.add(resolved);
+    addStoryPhpCandidates(out, resolved);
+    if (htmlCanonical != null) addStoryPhpCandidates(out, htmlCanonical);
+    if (!cleaned.contains("/login") && !out.contains(cleaned)) out.add(cleaned);
+    addStoryPhpCandidates(out, cleaned);
+    if (out.isEmpty()) out.add(url);
+    return out;
+  }
+
+  String resolveFacebookUrl(String url) {
+    if (!MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))) return url;
+    List<String> cands = facebookCandidateUrls(url);
+    return cands.isEmpty() ? url : cands.get(0);
   }
 
   void applyYtdlPlatformOptions(YoutubeDLRequest req, String url) {
     if (MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))) {
-      req.addOption("--user-agent", UA);
+      req.addOption("--user-agent", FB_UA);
       req.addOption("--add-header", "Accept-Language:en-US,en;q=0.9");
     }
   }
@@ -2104,13 +2227,27 @@ public class MainActivity extends AppCompatActivity {
       if (!waitForYtdlReady()) {
         throw new IOException("yt-dlp engine unavailable");
       }
-      final String effectiveUrl = resolveFacebookUrl(url);
-      if (!effectiveUrl.equals(url)) pendingUrl = effectiveUrl;
-      YoutubeDLRequest req = new YoutubeDLRequest(effectiveUrl);
-      req.addOption("--no-playlist");
-      req.addOption("--dump-json");
-      applyYtdlPlatformOptions(req, effectiveUrl);
-      String rawJson = YoutubeDL.getInstance().execute(req, null, null).getOut();
+      List<String> candidates = MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))
+          ? facebookCandidateUrls(url) : java.util.Collections.singletonList(url);
+      String rawJson = null;
+      Throwable lastErr = null;
+      String winningUrl = candidates.get(0);
+      for (String cand : candidates) {
+        try {
+          YoutubeDLRequest req = new YoutubeDLRequest(cand);
+          req.addOption("--no-playlist");
+          req.addOption("--dump-json");
+          applyYtdlPlatformOptions(req, cand);
+          rawJson = YoutubeDL.getInstance().execute(req, null, null).getOut();
+          winningUrl = cand;
+          break;
+        } catch (Throwable te) {
+          lastErr = te;
+          Log.w("Kadro", "yt-dlp candidate failed: " + cand, te);
+        }
+      }
+      if (rawJson == null) throw (lastErr != null ? lastErr : new IOException("No response from yt-dlp"));
+      pendingUrl = winningUrl;
       JSONObject meta = new JSONObject(rawJson);
       pendingYtdlMeta = meta;
       pendingVideoInfo = null;

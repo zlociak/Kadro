@@ -1,3 +1,8 @@
+## 1.5.3-beta
+- Fixed Settings Appearance screen showing the onboarding "Next" button (`R.id.done` hidden by default in layout and only styled/shown during active setup steps).
+- Fixed bottom/top bar randomly disappearing by removing overlapping `TransitionManager.beginDelayedTransition` calls in `onCreate`/`onResume`, ending active transitions before starting new ones, and explicitly restoring chrome visibility/alpha.
+- Upgraded Facebook downloader resolution: desktop Chrome User-Agent, `og:url`/canonical HTML extraction, tracking parameter stripping, and automatic `story.php` -> `/videos/`, `/watch/?v=`, `/reel/` fallback candidates before failing.
+
 # Changelog
 
 ## Kadro v1.5.2-beta (Hotfix)
