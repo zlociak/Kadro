@@ -1,5 +1,10 @@
 # Changelog
 
+## Kadro v1.5.2-beta (Hotfix)
+- **Facebook `/share/` & `fb.watch` redirect resolver:** Unwraps `facebook.com/share/r/...` and `/login/?next=...` redirects (stripping tracking query params like `rdid` / `_fb_noscript` / `share_url`) before passing the URL to `yt-dlp`, plus passes browser `User-Agent` and `Accept-Language` headers for Facebook requests.
+
+---
+
 ## Kadro v1.5.1-beta (Hotfix)
 - **Fixed critical bug affecting all downloads (TikTok, YouTube, Instagram, Facebook):** `makeFileName()` was accidentally calling itself recursively instead of `Tt.safeFileName()`, causing a `StackOverflowError` on every download attempt.
 - Added empty-URL guard and automatic `yt-dlp` fallback if TikTok's `DownloadManager` fails to start.

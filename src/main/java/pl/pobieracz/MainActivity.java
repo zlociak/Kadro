@@ -1989,6 +1989,74 @@ public class MainActivity extends AppCompatActivity {
     }
   }
 
+  String unwrapFacebookLoginNext(String candidate) {
+    try {
+      if (candidate == null || !candidate.contains("/login")) return candidate;
+      Uri u = Uri.parse(candidate);
+      String next = u.getQueryParameter("next");
+      if (next == null || next.isEmpty()) return candidate;
+      Uri nu = Uri.parse(next);
+      // Rebuild without tracking params that confuse yt-dlp
+      Uri.Builder b = nu.buildUpon().clearQuery();
+      for (String key : nu.getQueryParameterNames()) {
+        if ("rdid".equals(key) || "_fb_noscript".equals(key) || "share_url".equals(key)) continue;
+        String val = nu.getQueryParameter(key);
+        if (val != null) b.appendQueryParameter(key, val);
+      }
+      return b.build().toString();
+    } catch (Exception ignored) {
+      return candidate;
+    }
+  }
+
+  String resolveFacebookUrl(String url) {
+    if (!MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))) return url;
+    String lower = url.toLowerCase(Locale.ROOT);
+    if (!lower.contains("/share/") && !lower.contains("fb.watch") && !lower.contains("fb.gg") && !lower.contains("/login")) {
+      return url;
+    }
+    String current = unwrapFacebookLoginNext(url);
+    for (int hop = 0; hop < 5; hop++) {
+      HttpURLConnection c = null;
+      try {
+        c = (HttpURLConnection) new URL(current).openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setRequestMethod("GET");
+        c.setRequestProperty("User-Agent", UA);
+        c.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+        c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(10000);
+        int code = c.getResponseCode();
+        String loc = c.getHeaderField("Location");
+        if (loc == null || loc.isEmpty() || (code < 300 || code >= 400)) break;
+        if (!loc.startsWith("http")) {
+          loc = new URL(new URL(current), loc).toString();
+        }
+        if (loc.contains("/login")) {
+          String unwrapped = unwrapFacebookLoginNext(loc);
+          if (!unwrapped.equals(loc) && !unwrapped.contains("/login")) {
+            return unwrapped;
+          }
+          break;
+        }
+        current = loc;
+      } catch (Exception ignored) {
+        break;
+      } finally {
+        if (c != null) c.disconnect();
+      }
+    }
+    return unwrapFacebookLoginNext(current);
+  }
+
+  void applyYtdlPlatformOptions(YoutubeDLRequest req, String url) {
+    if (MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))) {
+      req.addOption("--user-agent", UA);
+      req.addOption("--add-header", "Accept-Language:en-US,en;q=0.9");
+    }
+  }
+
   void prepareMedia(String url) {
     boolean isTikTok = MediaLinks.isTikTok(url);
     Exception firstTikTokError = null;
@@ -2036,9 +2104,12 @@ public class MainActivity extends AppCompatActivity {
       if (!waitForYtdlReady()) {
         throw new IOException("yt-dlp engine unavailable");
       }
-      YoutubeDLRequest req = new YoutubeDLRequest(url);
+      final String effectiveUrl = resolveFacebookUrl(url);
+      if (!effectiveUrl.equals(url)) pendingUrl = effectiveUrl;
+      YoutubeDLRequest req = new YoutubeDLRequest(effectiveUrl);
       req.addOption("--no-playlist");
       req.addOption("--dump-json");
+      applyYtdlPlatformOptions(req, effectiveUrl);
       String rawJson = YoutubeDL.getInstance().execute(req, null, null).getOut();
       JSONObject meta = new JSONObject(rawJson);
       pendingYtdlMeta = meta;
@@ -2118,6 +2189,7 @@ public class MainActivity extends AppCompatActivity {
   YoutubeDLRequest buildYtdlDownloadRequest(String url, String fmt, String qual, File outDir, String baseName) {
     YoutubeDLRequest request = new YoutubeDLRequest(url);
     request.addOption("--no-playlist");
+    applyYtdlPlatformOptions(request, url);
     request.addOption("-o", new File(outDir, baseName + ".%(ext)s").getAbsolutePath());
     if ("mp3".equals(fmt)) {
       request.addOption("-x");
