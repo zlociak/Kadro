@@ -2068,7 +2068,7 @@ public class MainActivity extends AppCompatActivity {
       loadPreviewBitmap(thumb);
     } catch (Throwable e) {
       Log.e("Kadro", "Media preparation failed", e);
-      Exception shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
+    Throwable shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
       String reason = shown.getMessage();
       if (reason == null || reason.isEmpty()) reason = shown.getClass().getSimpleName();
       if (reason.length() > 450) reason = reason.substring(0, 450);
