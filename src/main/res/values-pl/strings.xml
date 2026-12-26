@@ -199,8 +199,8 @@ Interfejs: Material Components for Android — Apache License 2.0.</string>
   <string name="cookies_removed">Usunięto plik cookies.</string>
   <string name="cookies_fail">Nie udało się wczytać pliku cookies.</string>
   <string name="trim_title">Opcjonalne przycięcie (od – do)</string>
-  <string name="trim_start_hint">Start (np. 00:15)</string>
-  <string name="trim_end_hint">Koniec (np. 01:30)</string>
+  <string name="trim_start_hint">Start (00:15)</string>
+  <string name="trim_end_hint">Koniec (01:30)</string>
   <string name="download_subtitles">Pobierz napisy (.srt)</string>
   <string name="sort_label">Sortuj</string>
   <string name="sort_newest">Najnowsze</string>

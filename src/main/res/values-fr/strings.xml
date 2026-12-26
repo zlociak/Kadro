@@ -200,8 +200,8 @@ UI : Material Components for Android — Apache License 2.0.</string>
   <string name="cookies_removed">Fichier cookies supprimé.</string>
   <string name="cookies_fail">Impossible de lire cookies.txt.</string>
   <string name="trim_title">Découpe optionnelle (début – fin)</string>
-  <string name="trim_start_hint">Début (ex. 00:15)</string>
-  <string name="trim_end_hint">Fin (ex. 01:30)</string>
+  <string name="trim_start_hint">Début (00:15)</string>
+  <string name="trim_end_hint">Fin (01:30)</string>
   <string name="download_subtitles">Inclure sous-titres (.srt)</string>
   <string name="sort_label">Trier</string>
   <string name="sort_newest">Plus récents</string>

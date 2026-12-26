@@ -806,36 +806,7 @@
                   android:layout_marginTop="8dp"
                   android:text="@string/version_history"
                   app:icon="@drawable/ic_history"/>
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="8dp"
-                  android:gravity="center_vertical"
-                  android:orientation="horizontal">
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/cookies_import"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:text="@string/cookies_import"
-                    app:icon="@drawable/ic_open_file"/>
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/cookies_clear"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="4dp"
-                    android:visibility="gone"
-                    android:text="@string/cookies_clear"/>
-              </LinearLayout>
-              <TextView
-                  android:id="@+id/cookies_status"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="2dp"
-                  android:textAppearance="?textAppearanceBodySmall"
-                  android:alpha="0.72"/>
+
             </LinearLayout>
           </com.google.android.material.card.MaterialCardView>
           <com.google.android.material.card.MaterialCardView

@@ -1,3 +1,8 @@
+## 1.6.1-beta
+- **Auto-hide keyboard:** Automatically closes the soft keyboard when opening the Download screen, pressing *Paste & Go*, or switching tabs so it no longer covers the format/quality/trim options.
+- **Shorter Trim input hints:** Shortened `Start` / `End` hints across all 5 languages (`Start (00:15)` / `Koniec (01:30)`) so they never get truncated on smaller screens.
+- **Removed `cookies.txt` import:** Cleaned up the optional cookies UI and logic from *Settings → General*.
+
 ## 1.6-beta
 ### Cleanup, UI & Stability
 - Removed unused JSON Settings export/import buttons.

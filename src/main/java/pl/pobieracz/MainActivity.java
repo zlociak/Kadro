@@ -101,7 +101,6 @@ public class MainActivity extends AppCompatActivity {
   String historyDateFilter = "all";
   String historyQuery = "";
   Uri currentPlayerUri = null;
-  ActivityResultLauncher<String[]> cookiesImportLauncher;
   String historySort = "newest";
   static final Pattern YTDLP_SPEED_PATTERN = Pattern.compile("at\\s+([0-9.]+\\s*[KMG]?i?B/s)", Pattern.CASE_INSENSITIVE);
   boolean autoStartOnReady = false;
@@ -163,11 +162,6 @@ public class MainActivity extends AppCompatActivity {
           refreshAutoCleanInfo();
         });
 
-    cookiesImportLauncher = registerForActivityResult(
-        new ActivityResultContracts.OpenDocument(),
-        uri -> {
-          if (uri != null) importCookiesFromUri(uri);
-        });
 
     link = findViewById(R.id.link);
     status = findViewById(R.id.status);
@@ -310,9 +304,6 @@ public class MainActivity extends AppCompatActivity {
     CompoundButton shortNames = findViewById(R.id.short_names);
     shortNames.setChecked(p.getBoolean("short_names", false));
     shortNames.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("short_names", on).apply());
-    findViewById(R.id.cookies_import).setOnClickListener(v -> cookiesImportLauncher.launch(new String[]{"text/*", "application/octet-stream", "*/*"}));
-    findViewById(R.id.cookies_clear).setOnClickListener(v -> clearCookiesFile());
-    refreshCookiesStatus();
     findViewById(R.id.go).setOnClickListener(v -> submitLink());
     findViewById(R.id.paste_and_go).setOnClickListener(v -> pasteAndGo());
     findViewById(R.id.history_sort).setOnClickListener(v -> showHistorySortDialog());
@@ -675,45 +666,16 @@ public class MainActivity extends AppCompatActivity {
     root.performHapticFeedback(flag);
   }
 
-  File getCookiesFile() {
-    return new File(getFilesDir(), "cookies.txt");
-  }
-
-  void refreshCookiesStatus() {
-    File f = getCookiesFile();
-    boolean has = f.exists() && f.length() > 0;
-    TextView tv = findViewById(R.id.cookies_status);
-    if (tv != null) tv.setText(has ? R.string.cookies_active : R.string.cookies_none);
-    View clr = findViewById(R.id.cookies_clear);
-    if (clr != null) clr.setVisibility(has ? View.VISIBLE : View.GONE);
-  }
-
-  void importCookiesFromUri(Uri uri) {
-    try (InputStream is = getContentResolver().openInputStream(uri);
-         OutputStream os = new FileOutputStream(getCookiesFile())) {
-      if (is == null) throw new IOException("Null input stream");
-      byte[] buf = new byte[4096];
-      long total = 0;
-      for (int n; (n = is.read(buf)) > 0; ) {
-        total += n;
-        if (total > 2_000_000L) throw new IOException("Cookies file too large");
-        os.write(buf, 0, n);
+  void hideKeyboard() {
+    try {
+      View focus = getCurrentFocus();
+      if (focus == null) focus = findViewById(R.id.root);
+      if (focus != null) {
+        focus.clearFocus();
+        android.view.inputmethod.InputMethodManager imm = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (imm != null) imm.hideSoftInputFromWindow(focus.getWindowToken(), 0);
       }
-      refreshCookiesStatus();
-      toast(R.string.cookies_saved);
-      haptic(true);
-    } catch (Exception e) {
-      Log.e("Kadro", "Cookies import failed", e);
-      toast(R.string.cookies_fail);
-      haptic(false);
-    }
-  }
-
-  void clearCookiesFile() {
-    File f = getCookiesFile();
-    if (f.exists()) f.delete();
-    refreshCookiesStatus();
-    toast(R.string.cookies_removed);
+    } catch (Exception ignored) {}
   }
 
   void pasteAndGo() {
@@ -730,6 +692,7 @@ public class MainActivity extends AppCompatActivity {
       return;
     }
     link.setText(clip);
+    hideKeyboard();
     submitLink();
   }
 
@@ -1530,6 +1493,7 @@ public class MainActivity extends AppCompatActivity {
     if (animate && uiReady && step < 0)
       TransitionManager.beginDelayedTransition(root, new MaterialFadeThrough());
     tab = id;
+    hideKeyboard();
     if (step < 0) {
       ensureChromeVisible();
     }
@@ -1553,6 +1517,7 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void submitLink() {
+    hideKeyboard();
     String entered = link.getText() == null ? "" : link.getText().toString().trim();
     if (entered.isEmpty()) {
       status.setText(R.string.bad);
@@ -1744,6 +1709,7 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void showDownloadScreenInternal(String url, boolean skipDupCheck) {
+    hideKeyboard();
     if (!skipDupCheck) {
       long existingId = findExistingDownloadForUrl(url);
       if (existingId >= 0 && isAlive()) {
@@ -2485,10 +2451,6 @@ public class MainActivity extends AppCompatActivity {
     if (MediaLinks.PLATFORM_FACEBOOK.equals(MediaLinks.platform(url))) {
       req.addOption("--user-agent", FB_UA);
       req.addOption("--add-header", "Accept-Language:en-US,en;q=0.9");
-    }
-    File cookies = getCookiesFile();
-    if (cookies.exists() && cookies.length() > 0) {
-      req.addOption("--cookies", cookies.getAbsolutePath());
     }
   }
 
