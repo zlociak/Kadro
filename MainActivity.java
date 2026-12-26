@@ -132,6 +132,7 @@ public class MainActivity extends AppCompatActivity {
     p = getSharedPreferences("p", 0);
     AppCompatDelegate.setDefaultNightMode(Integer.parseInt(p.getString("mode", "-1")));
     super.onCreate(b);
+    installCrashLogger();
     UA = WebSettings.getDefaultUserAgent(this);
     setupSystemBars();
     String col = p.getString("color", "0");
@@ -372,6 +373,7 @@ public class MainActivity extends AppCompatActivity {
         toast(R.string.about_open_fail);
       }
     });
+    findViewById(R.id.about_report_bug).setOnClickListener(v -> openGithubIssues());
     try {
       android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
       ((TextView) findViewById(R.id.about_version)).setText(getString(R.string.about_version, info.versionName));
@@ -389,6 +391,7 @@ public class MainActivity extends AppCompatActivity {
       }
     }
     if (b == null) shared(getIntent());
+    if (b == null) maybeShowLastCrash();
   }
 
   protected void onSaveInstanceState(Bundle b) {
@@ -1123,6 +1126,58 @@ public class MainActivity extends AppCompatActivity {
     ((ScrollView) findViewById(R.id.prefs_scroll)).smoothScrollTo(0, 0);
   }
 
+  void installCrashLogger() {
+    final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+      try {
+        StringWriter sw = new StringWriter();
+        e.printStackTrace(new PrintWriter(sw));
+        String report = sw.toString();
+        if (report.length() > 4000) report = report.substring(0, 4000);
+        File f = new File(getFilesDir(), "last_crash.txt");
+        try (FileOutputStream fos = new FileOutputStream(f)) {
+          fos.write(report.getBytes("UTF-8"));
+        }
+      } catch (Throwable ignored) {}
+      if (prev != null) prev.uncaughtException(t, e);
+    });
+  }
+
+  void openGithubIssues() {
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/" + REPO + "/issues")));
+    } catch (ActivityNotFoundException e) {
+      Log.e("Kadro", "No app can open GitHub Issues link", e);
+      toast(R.string.about_open_fail);
+    }
+  }
+
+  void maybeShowLastCrash() {
+    File f = new File(getFilesDir(), "last_crash.txt");
+    if (!f.exists()) return;
+    try {
+      String report = new String(Files.readAllBytes(f.toPath()), "UTF-8");
+      f.delete();
+      if (report.trim().isEmpty()) return;
+      final String text = report;
+      new MaterialAlertDialogBuilder(this)
+          .setTitle(R.string.crash_dialog_title)
+          .setMessage(text)
+          .setPositiveButton(R.string.copy_caption, (d, w) -> {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Kadro crash", text));
+            toast(R.string.caption_copied);
+          })
+          .setNeutralButton(R.string.crash_report_github, (d, w) -> {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Kadro crash", text));
+            openGithubIssues();
+          })
+          .setNegativeButton(android.R.string.ok, null)
+          .show();
+    } catch (Throwable ignored) {
+      f.delete();
+    }
+  }
+
   void toast(int text) { runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_LONG).show()); }
 
   void updates(boolean manual) {
@@ -1541,7 +1596,7 @@ public class MainActivity extends AppCompatActivity {
     if (uri == null) return false;
     try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
       return afd != null && afd.getLength() != 0;
-    } catch (Exception e) {
+    } catch (Throwable e) {
       return false;
     }
   }
@@ -1557,7 +1612,10 @@ public class MainActivity extends AppCompatActivity {
     thumbView.setVisibility(View.GONE);
     iconView.setVisibility(View.VISIBLE);
 
-    thumbPool.execute(() -> {
+    if (thumbPool.isShutdown()) return;
+    try {
+      thumbPool.execute(() -> {
+        try {
       if (!isUriReadable(uri)) {
         thumbCache.remove(key);
         return;
@@ -1607,7 +1665,9 @@ public class MainActivity extends AppCompatActivity {
           }
         });
       }
-    });
+        } catch (Throwable ignored) {}
+      });
+    } catch (Throwable ignored) {}
   }
 
   View inflateMediaCard(ViewGroup parent, String title, String subtitle, int iconRes, View.OnClickListener onClick) {
@@ -1918,8 +1978,12 @@ public class MainActivity extends AppCompatActivity {
     if (coverUrl == null || coverUrl.isEmpty()) return;
     try (InputStream in = new URL(coverUrl).openStream()) {
       Bitmap bm = BitmapFactory.decodeStream(in);
-      if (bm != null) {
-        runOnUiThread(() -> ((ImageView) findViewById(R.id.download_preview)).setImageBitmap(bm));
+      if (bm != null && !isFinishing() && !isDestroyed()) {
+        runOnUiThread(() -> {
+          if (!isFinishing() && !isDestroyed()) {
+            ((ImageView) findViewById(R.id.download_preview)).setImageBitmap(bm);
+          }
+        });
       }
     } catch (Exception ignored) {
     }
@@ -2002,9 +2066,9 @@ public class MainActivity extends AppCompatActivity {
         }
       });
       loadPreviewBitmap(thumb);
-    } catch (Exception e) {
+    } catch (Throwable e) {
       Log.e("Kadro", "Media preparation failed", e);
-      Exception shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
+      Throwable shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
       String reason = shown.getMessage();
       if (reason == null || reason.isEmpty()) reason = shown.getClass().getSimpleName();
       if (reason.length() > 450) reason = reason.substring(0, 450);
@@ -2177,13 +2241,17 @@ public class MainActivity extends AppCompatActivity {
       } catch (Throwable e) {
         if (monitorGeneration != gen) return;
         Log.e("Kadro", "yt-dlp download failed", e);
+        String yMsg = e.getMessage();
+        if (yMsg == null || yMsg.trim().isEmpty()) yMsg = e.getClass().getSimpleName();
+        if (yMsg.length() > 140) yMsg = yMsg.substring(0, 140);
+        final String fYMsg = yMsg;
         runOnUiThread(() -> {
           Button btn = findViewById(R.id.download_start);
           btn.setText(R.string.download_retry);
           btn.setVisibility(View.VISIBLE);
           btn.setEnabled(true);
           ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.fail);
-          ((TextView) findViewById(R.id.download_remaining)).setText("");
+          ((TextView) findViewById(R.id.download_remaining)).setText(fYMsg);
         });
       } finally {
         if (processId.equals(activeYtdlProcessId)) activeYtdlProcessId = null;
@@ -2242,12 +2310,15 @@ public class MainActivity extends AppCompatActivity {
           JSONObject video = pendingMedia.getJSONObject("video");
           String primary;
           if ("best".equals(downloadQuality)) {
-            primary = video.optString("best", video.optString("playAddr"));
+            primary = video.optString("best", "");
           } else if ("low".equals(downloadQuality)) {
-            primary = video.optString("low", video.optString("playAddr"));
+            primary = video.optString("low", "");
           } else {
-            primary = video.optString("playAddr", video.optString("best"));
+            primary = video.optString("playAddr", "");
           }
+          if (primary.isEmpty()) primary = video.optString("best", "");
+          if (primary.isEmpty()) primary = video.optString("playAddr", "");
+          if (primary.isEmpty()) primary = video.optString("downloadAddr", "");
           List<String> fallbacks = new ArrayList<>();
           JSONArray fbArr = video.optJSONArray("fallbacks");
           if (fbArr != null) {
@@ -2262,14 +2333,24 @@ public class MainActivity extends AppCompatActivity {
           activeDownloadId = id;
           if (id >= 0) monitorSingleWithFallback(gen, id, baseName + ".mp4", fallbacks, 0);
         }
-      } catch (Exception e) {
+      } catch (Throwable e) {
         Log.e("Kadro", "Download start failed", e);
+        String msg = e.getMessage();
+        if (msg == null || msg.trim().isEmpty()) msg = e.getClass().getSimpleName();
+        if (msg.length() > 140) msg = msg.substring(0, 140);
+        final String fMsg = msg;
+        if (MediaLinks.isTikTok(pendingUrl) && ytdlReady && monitorGeneration == gen) {
+          Log.w("Kadro", "TikTok DownloadManager failed, trying yt-dlp fallback", e);
+          startYtdlDownload(gen);
+          return;
+        }
         runOnUiThread(() -> {
           Button btn = findViewById(R.id.download_start);
           btn.setText(R.string.download_retry);
           btn.setVisibility(View.VISIBLE);
           btn.setEnabled(true);
           ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.fail);
+          ((TextView) findViewById(R.id.download_remaining)).setText(fMsg);
         });
       }
     }).start();
