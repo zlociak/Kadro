@@ -54,7 +54,18 @@ import java.nio.file.StandardCopyOption;
 import java.io.*;
 import java.net.*;
 import android.graphics.drawable.GradientDrawable;
+import android.content.res.AssetFileDescriptor;
+import android.media.MediaMetadataRetriever;
 import android.media.MediaScannerConnection;
+import android.util.LruCache;
+import java.util.concurrent.ExecutorService;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import java.util.Calendar;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import com.yausername.ffmpeg.FFmpeg;
 import com.yausername.youtubedl_android.YoutubeDL;
 import com.yausername.youtubedl_android.YoutubeDLRequest;
@@ -70,6 +81,9 @@ public class MainActivity extends AppCompatActivity {
   File pendingUpdate;
   JSONObject pendingMedia;
   VideoInfo pendingVideoInfo;
+  JSONObject pendingYtdlMeta;
+  final ExecutorService thumbPool = Executors.newFixedThreadPool(2);
+  final LruCache<String, Bitmap> thumbCache = new LruCache<>(48);
   String pendingUrl;
   String pendingPlatform = MediaLinks.PLATFORM_TIKTOK;
   File lastYtdlFile = null;
@@ -84,7 +98,12 @@ public class MainActivity extends AppCompatActivity {
   String downloadFormat = "mp4";
   String downloadQuality = "medium";
   String historyFilter = "all";
+  String historyDateFilter = "all";
   String historyQuery = "";
+  Uri currentPlayerUri = null;
+  ActivityResultLauncher<String> exportSettingsLauncher;
+  ActivityResultLauncher<String[]> importSettingsLauncher;
+  static final Pattern YTDLP_SPEED_PATTERN = Pattern.compile("at\s+([0-9.]+\s*[KMG]?i?B/s)", Pattern.CASE_INSENSITIVE);
   boolean autoStartOnReady = false;
   String lastAutoPasted = "";
   OnBackPressedCallback downloadBackCallback;
@@ -143,6 +162,17 @@ public class MainActivity extends AppCompatActivity {
           refreshAutoCleanInfo();
         });
 
+    exportSettingsLauncher = registerForActivityResult(
+        new ActivityResultContracts.CreateDocument("application/json"),
+        uri -> {
+          if (uri != null) exportSettingsToUri(uri);
+        });
+    importSettingsLauncher = registerForActivityResult(
+        new ActivityResultContracts.OpenDocument(),
+        uri -> {
+          if (uri != null) importSettingsFromUri(uri);
+        });
+
     link = findViewById(R.id.link);
     status = findViewById(R.id.status);
     playerView = findViewById(R.id.player_view);
@@ -150,10 +180,13 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.player_close).setOnClickListener(v -> closePlayer());
     findViewById(R.id.player_speed).setOnClickListener(v -> cyclePlayerSpeed());
     findViewById(R.id.player_repeat).setOnClickListener(v -> togglePlayerRepeat());
+    findViewById(R.id.player_snapshot).setOnClickListener(v -> capturePlayerSnapshot());
     findViewById(R.id.player_mute).setOnClickListener(v -> togglePlayerMute());
     updatePlayerControlLabels();
 
     ((TextInputLayout) findViewById(R.id.box)).setEndIconOnClickListener(v -> paste());
+    findViewById(R.id.link_history).setOnClickListener(v -> showRecentLinksDialog());
+    refreshLinkHistoryButton();
     findViewById(R.id.link_clear).setOnClickListener(v -> {
       link.setText("");
       status.setText("");
@@ -259,18 +292,18 @@ public class MainActivity extends AppCompatActivity {
     findViewById(R.id.autoclean_now).setOnClickListener(v -> runAutoClean(true));
     refreshAutoCleanInfo();
 
-    CompoundButton compact = findViewById(R.id.compact_mode);
-    compact.setChecked(p.getBoolean("compact_mode", false));
-    compact.setOnCheckedChangeListener((v, on) -> {
-      p.edit().putBoolean("compact_mode", on).apply();
-      applyPreviewSize(on);
-    });
-    applyPreviewSize(compact.isChecked());
-
     CompoundButton richAnimation = findViewById(R.id.rich_animation);
     richAnimation.setChecked(p.getBoolean("rich_animation", true));
     richAnimation.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("rich_animation", on).apply());
     findViewById(R.id.check).setOnClickListener(v -> updates(true));
+    CompoundButton ytAudioDefault = findViewById(R.id.yt_audio_default);
+    ytAudioDefault.setChecked(p.getBoolean("yt_audio_default", false));
+    ytAudioDefault.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("yt_audio_default", on).apply());
+    CompoundButton shortNames = findViewById(R.id.short_names);
+    shortNames.setChecked(p.getBoolean("short_names", false));
+    shortNames.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("short_names", on).apply());
+    findViewById(R.id.settings_export).setOnClickListener(v -> exportSettingsLauncher.launch("kadro-settings.json"));
+    findViewById(R.id.settings_import).setOnClickListener(v -> importSettingsLauncher.launch(new String[]{"application/json", "text/*"}));
     findViewById(R.id.update_engine).setOnClickListener(v -> updateYtdlEngine());
     findViewById(R.id.go).setOnClickListener(v -> submitLink());
     findViewById(R.id.download_back).setOnClickListener(v -> closeDownloadScreen());
@@ -306,13 +339,19 @@ public class MainActivity extends AppCompatActivity {
       historyFilter = (String) v.getTag();
       history();
     });
+    each(R.id.history_date_filter, v -> {
+      historyDateFilter = (String) v.getTag();
+      history();
+    });
 
     downloadFormat = p.getString("download_format", "mp4");
     if (!"mp4".equals(downloadFormat) && !"mp3".equals(downloadFormat)) downloadFormat = "mp4";
     check(R.id.download_format, downloadFormat);
     each(R.id.download_format, v -> {
       downloadFormat = (String) v.getTag();
-      p.edit().putString("download_format", downloadFormat).apply();
+      if (!(p.getBoolean("yt_audio_default", false) && MediaLinks.PLATFORM_YOUTUBE.equals(pendingPlatform))) {
+        p.edit().putString("download_format", downloadFormat).apply();
+      }
       updateQualitySectionVisibility();
     });
 
@@ -352,18 +391,6 @@ public class MainActivity extends AppCompatActivity {
     if (b == null) shared(getIntent());
   }
 
-  void applyPreviewSize(boolean compact) {
-    ImageView preview = findViewById(R.id.download_preview);
-    View card = (View) preview.getParent();
-    float d = getResources().getDisplayMetrics().density;
-    int wDp = compact ? 168 : 210;
-    int hDp = compact ? 298 : 372;
-    ViewGroup.LayoutParams lp = card.getLayoutParams();
-    lp.width = (int) (wDp * d);
-    lp.height = (int) (hDp * d);
-    card.requestLayout();
-  }
-
   protected void onSaveInstanceState(Bundle b) {
     super.onSaveInstanceState(b);
     b.putInt("tab", tab);
@@ -391,6 +418,7 @@ public class MainActivity extends AppCompatActivity {
   protected void onDestroy() {
     cancelActiveYtdl();
     releasePlayer();
+    thumbPool.shutdownNow();
     super.onDestroy();
   }
 
@@ -403,6 +431,7 @@ public class MainActivity extends AppCompatActivity {
       show(tab);
       maybeAutoPaste();
       checkClipboardBanner();
+      refreshLinkHistoryButton();
       refreshRecentDownloads();
       refreshAutoCleanInfo();
     }
@@ -512,6 +541,9 @@ public class MainActivity extends AppCompatActivity {
       return;
     }
     releasePlayer();
+    currentPlayerUri = uri;
+    boolean isAudioFile = title != null && title.toLowerCase(Locale.ROOT).endsWith(".mp3");
+    findViewById(R.id.player_snapshot).setVisibility(isAudioFile ? View.GONE : View.VISIBLE);
     ((TextView) findViewById(R.id.player_title)).setText(title == null ? "Kadro" : title);
     findViewById(R.id.player_overlay).setVisibility(View.VISIBLE);
     findViewById(R.id.nav).setVisibility(View.GONE);
@@ -573,6 +605,7 @@ public class MainActivity extends AppCompatActivity {
       exoPlayer = null;
     }
     if (playerView != null) playerView.setPlayer(null);
+    currentPlayerUri = null;
   }
 
   void closePlayer() {
@@ -688,6 +721,202 @@ public class MainActivity extends AppCompatActivity {
       } catch (Exception ignored) {}
     }
     return lastYtdlMime != null ? lastYtdlMime : ("mp3".equals(downloadFormat) ? "audio/mpeg" : "video/mp4");
+  }
+
+  void capturePlayerSnapshot() {
+    if (exoPlayer == null || currentPlayerUri == null) {
+      toast(R.string.snapshot_failed);
+      return;
+    }
+    final Uri uri = currentPlayerUri;
+    final long posUs = Math.max(0L, exoPlayer.getCurrentPosition() * 1000L);
+    new Thread(() -> {
+      MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+      Bitmap frame = null;
+      try {
+        mmr.setDataSource(this, uri);
+        frame = mmr.getFrameAtTime(posUs, MediaMetadataRetriever.OPTION_CLOSEST);
+        if (frame == null) frame = mmr.getFrameAtTime(posUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+      } catch (Exception e) {
+        Log.e("Kadro", "Snapshot extraction failed", e);
+      } finally {
+        try { mmr.release(); } catch (Exception ignored) {}
+      }
+      if (frame == null) {
+        toast(R.string.snapshot_failed);
+        return;
+      }
+      String name = "Kadro_frame_" + System.currentTimeMillis() + ".jpg";
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          ContentValues cv = new ContentValues();
+          cv.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+          cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+          cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Kadro");
+          Uri out = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+          if (out == null) throw new IOException("MediaStore insert failed");
+          try (OutputStream os = getContentResolver().openOutputStream(out)) {
+            if (os == null || !frame.compress(Bitmap.CompressFormat.JPEG, 92, os)) {
+              throw new IOException("Compress failed");
+            }
+          }
+        } else {
+          File outDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Kadro");
+          if (!outDir.exists()) outDir.mkdirs();
+          File outFile = new File(outDir, name);
+          try (FileOutputStream fos = new FileOutputStream(outFile)) {
+            if (!frame.compress(Bitmap.CompressFormat.JPEG, 92, fos)) {
+              throw new IOException("Compress failed");
+            }
+          }
+          MediaScannerConnection.scanFile(this, new String[]{outFile.getAbsolutePath()}, new String[]{"image/jpeg"}, null);
+        }
+        toast(R.string.snapshot_saved);
+      } catch (Exception e) {
+        Log.e("Kadro", "Snapshot save failed", e);
+        toast(R.string.snapshot_failed);
+      }
+    }).start();
+  }
+
+  String makeFileName(String author, String desc, String id) {
+    if (p.getBoolean("short_names", false)) {
+      return makeFileName(author, "", id);
+    }
+    return makeFileName(author, desc, id);
+  }
+
+  boolean isOnWifi() {
+    try {
+      ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+      if (cm == null) return true;
+      Network net = cm.getActiveNetwork();
+      if (net == null) return false;
+      NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+      return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+    } catch (Exception ignored) {
+      return true;
+    }
+  }
+
+  List<String> loadRecentLinks() {
+    List<String> out = new ArrayList<>();
+    try {
+      JSONArray arr = new JSONArray(p.getString("link_history", "[]"));
+      for (int i = 0; i < arr.length(); i++) {
+        String u = arr.optString(i, "");
+        if (!u.isEmpty() && !out.contains(u)) out.add(u);
+      }
+    } catch (Exception ignored) {}
+    return out;
+  }
+
+  void recordRecentLink(String url) {
+    if (url == null || url.trim().isEmpty()) return;
+    List<String> list = loadRecentLinks();
+    list.remove(url);
+    list.add(0, url);
+    while (list.size() > 5) list.remove(list.size() - 1);
+    JSONArray arr = new JSONArray();
+    for (String u : list) arr.put(u);
+    p.edit().putString("link_history", arr.toString()).apply();
+    runOnUiThread(this::refreshLinkHistoryButton);
+  }
+
+  void refreshLinkHistoryButton() {
+    View btn = findViewById(R.id.link_history);
+    if (btn != null) btn.setVisibility(loadRecentLinks().isEmpty() ? View.GONE : View.VISIBLE);
+  }
+
+  void showRecentLinksDialog() {
+    List<String> list = loadRecentLinks();
+    if (list.isEmpty()) {
+      toast(R.string.recent_links_empty);
+      return;
+    }
+    String[] labels = new String[list.size()];
+    for (int i = 0; i < list.size(); i++) {
+      String u = list.get(i);
+      String shortU = u.length() > 48 ? u.substring(0, 48) + "…" : u;
+      labels[i] = MediaLinks.platform(u) + " • " + shortU;
+    }
+    new MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.recent_links)
+        .setItems(labels, (d, which) -> {
+          String chosen = list.get(which);
+          link.setText(chosen);
+          vis(R.id.clipboard_card, false);
+          autoStartOnReady = false;
+          showDownloadScreen(chosen);
+        })
+        .setNeutralButton(R.string.recent_links_clear, (d, w) -> {
+          p.edit().remove("link_history").apply();
+          refreshLinkHistoryButton();
+        })
+        .setNegativeButton(android.R.string.cancel, null)
+        .show();
+  }
+
+  void exportSettingsToUri(Uri uri) {
+    try {
+      JSONObject j = new JSONObject();
+      j.put("mode", p.getString("mode", "-1"));
+      j.put("color", p.getString("color", "0"));
+      j.put("wifi", p.getBoolean("wifi", false));
+      j.put("gallery", p.getBoolean("gallery", false));
+      j.put("instant", p.getBoolean("instant", false));
+      j.put("auto_paste", p.getBoolean("auto_paste", false));
+      j.put("auto_updates", p.getBoolean("auto_updates", true));
+      j.put("autoclean_days", p.getInt("autoclean_days", 0));
+      j.put("rich_animation", p.getBoolean("rich_animation", true));
+      j.put("download_format", p.getString("download_format", "mp4"));
+      j.put("download_quality", p.getString("download_quality", "medium"));
+      j.put("short_names", p.getBoolean("short_names", false));
+      j.put("yt_audio_default", p.getBoolean("yt_audio_default", false));
+      j.put("player_muted", p.getBoolean("player_muted", false));
+      try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+        if (os == null) throw new IOException("Null output stream");
+        os.write(j.toString(2).getBytes("UTF-8"));
+      }
+      toast(R.string.backup_exported);
+    } catch (Exception e) {
+      Log.e("Kadro", "Settings export failed", e);
+      toast(R.string.backup_failed);
+    }
+  }
+
+  void importSettingsFromUri(Uri uri) {
+    try {
+      ByteArrayOutputStream buf = new ByteArrayOutputStream();
+      try (InputStream is = getContentResolver().openInputStream(uri)) {
+        if (is == null) throw new IOException("Null input stream");
+        byte[] part = new byte[4096];
+        for (int n; (n = is.read(part)) > 0; ) buf.write(part, 0, n);
+      }
+      JSONObject j = new JSONObject(buf.toString("UTF-8"));
+      SharedPreferences.Editor ed = p.edit();
+      if (j.has("mode")) ed.putString("mode", j.getString("mode"));
+      if (j.has("color")) ed.putString("color", j.getString("color"));
+      if (j.has("wifi")) ed.putBoolean("wifi", j.getBoolean("wifi"));
+      if (j.has("gallery")) ed.putBoolean("gallery", j.getBoolean("gallery"));
+      if (j.has("instant")) ed.putBoolean("instant", j.getBoolean("instant"));
+      if (j.has("auto_paste")) ed.putBoolean("auto_paste", j.getBoolean("auto_paste"));
+      if (j.has("auto_updates")) ed.putBoolean("auto_updates", j.getBoolean("auto_updates"));
+      if (j.has("autoclean_days")) ed.putInt("autoclean_days", j.getInt("autoclean_days"));
+      if (j.has("rich_animation")) ed.putBoolean("rich_animation", j.getBoolean("rich_animation"));
+      if (j.has("download_format")) ed.putString("download_format", j.getString("download_format"));
+      if (j.has("download_quality")) ed.putString("download_quality", j.getString("download_quality"));
+      if (j.has("short_names")) ed.putBoolean("short_names", j.getBoolean("short_names"));
+      if (j.has("yt_audio_default")) ed.putBoolean("yt_audio_default", j.getBoolean("yt_audio_default"));
+      if (j.has("player_muted")) ed.putBoolean("player_muted", j.getBoolean("player_muted"));
+      ed.apply();
+      toast(R.string.backup_imported);
+      recreate();
+      overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    } catch (Exception e) {
+      Log.e("Kadro", "Settings import failed", e);
+      toast(R.string.backup_failed);
+    }
   }
 
   void playCompletedFile() {
@@ -1041,8 +1270,22 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void startQueueDownload() {
+    startQueueDownload(false);
+  }
+
+  void startQueueDownload(boolean confirmedMobile) {
     final List<String> queue = new ArrayList<>(detectedQueueUrls);
     if (queue.isEmpty()) return;
+    if (!confirmedMobile && queue.size() >= 2 && !isOnWifi()) {
+      new MaterialAlertDialogBuilder(this)
+          .setTitle(R.string.queue_mobile_title)
+          .setMessage(getString(R.string.queue_mobile_msg, queue.size()))
+          .setPositiveButton(R.string.queue_continue, (d, w) -> startQueueDownload(true))
+          .setNegativeButton(android.R.string.cancel, null)
+          .show();
+      return;
+    }
+    for (String u : queue) recordRecentLink(u);
     final String fmt = downloadFormat;
     final String qual = downloadQuality;
     toast(R.string.queue_started);
@@ -1055,7 +1298,7 @@ public class MainActivity extends AppCompatActivity {
           if (MediaLinks.isTikTok(u)) {
             try {
               JSONObject item = fetchItem(u);
-              String baseName = Tt.safeFileName(
+              String baseName = makeFileName(
                   item.getJSONObject("author").optString("uniqueId", "tiktok"),
                   item.optString("desc", ""),
                   item.optString("id", "video"));
@@ -1085,7 +1328,7 @@ public class MainActivity extends AppCompatActivity {
             infoReq.addOption("--no-playlist");
             VideoInfo vi = YoutubeDL.getInstance().getInfo(infoReq);
             String ext = "mp3".equals(fmt) ? "mp3" : "mp4";
-            String baseName = Tt.safeFileName(
+            String baseName = makeFileName(
                 vi.getUploader() != null ? vi.getUploader() : MediaLinks.platform(u).toLowerCase(Locale.ROOT),
                 vi.getTitle() != null ? vi.getTitle() : "",
                 vi.getId() != null ? vi.getId() : "media");
@@ -1147,11 +1390,24 @@ public class MainActivity extends AppCompatActivity {
     pendingUrl = url;
     pendingMedia = null;
     pendingVideoInfo = null;
+    pendingYtdlMeta = null;
     lastYtdlFile = null;
     lastYtdlMime = null;
     activeDownloadId = -1;
     pendingPlatform = MediaLinks.platform(url);
+    recordRecentLink(url);
+    if (p.getBoolean("yt_audio_default", false) && MediaLinks.PLATFORM_YOUTUBE.equals(pendingPlatform)) {
+      downloadFormat = "mp3";
+      check(R.id.download_format, "mp3");
+    } else {
+      String savedFmt = p.getString("download_format", "mp4");
+      if (!"mp4".equals(savedFmt) && !"mp3".equals(savedFmt)) savedFmt = "mp4";
+      downloadFormat = savedFmt;
+      check(R.id.download_format, savedFmt);
+    }
     updatePlatformBadge(findViewById(R.id.download_platform), pendingPlatform);
+    pendingYtdlMeta = null;
+    findViewById(R.id.download_info_card).setVisibility(View.GONE);
     TextView dur = findViewById(R.id.download_duration);
     dur.setText("");
     dur.setVisibility(View.GONE);
@@ -1192,6 +1448,168 @@ public class MainActivity extends AppCompatActivity {
 
   final StringBuffer captions = new StringBuffer();
 
+  String formatCount(long n) {
+    if (n >= 1_000_000L) return String.format(Locale.ROOT, "%.1fM", n / 1_000_000.0);
+    if (n >= 1_000L) return String.format(Locale.ROOT, "%.1fK", n / 1_000.0);
+    return String.valueOf(n);
+  }
+
+  void populateDownloadInfo(String author, int durationSec, long views, long likes, long comments, long shares) {
+    View card = findViewById(R.id.download_info_card);
+    TextView authorView = findViewById(R.id.download_author);
+    TextView durView = findViewById(R.id.download_duration);
+    TextView statsView = findViewById(R.id.download_stats);
+
+    String cleanAuthor = author == null ? "" : author.trim();
+    if (!cleanAuthor.isEmpty() && !cleanAuthor.startsWith("@") && !"TikTok".equalsIgnoreCase(cleanAuthor)) {
+      cleanAuthor = "@" + cleanAuthor;
+    }
+    authorView.setText(cleanAuthor);
+
+    String durText = formatDuration(durationSec);
+    if (!durText.isEmpty()) {
+      durView.setText(durText);
+      durView.setVisibility(View.VISIBLE);
+    } else {
+      durView.setVisibility(View.GONE);
+    }
+
+    List<String> parts = new ArrayList<>();
+    if (views > 0) parts.add(getString(R.string.info_views, formatCount(views)));
+    if (likes > 0) parts.add(getString(R.string.info_likes, formatCount(likes)));
+    if (comments > 0) parts.add(getString(R.string.info_comments, formatCount(comments)));
+    if (shares > 0) parts.add(getString(R.string.info_shares, formatCount(shares)));
+
+    if (!parts.isEmpty()) {
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < parts.size(); i++) {
+        if (i > 0) sb.append(" • ");
+        sb.append(parts.get(i));
+      }
+      statsView.setText(sb.toString());
+      statsView.setVisibility(View.VISIBLE);
+    } else {
+      statsView.setVisibility(View.GONE);
+    }
+
+    boolean any = !cleanAuthor.isEmpty() || !durText.isEmpty() || !parts.isEmpty();
+    card.setVisibility(any ? View.VISIBLE : View.GONE);
+  }
+
+  void updateYtdlQualityChipLabelsWithSizes(long bestBytes, long medBytes, long lowBytes) {
+    setChipLabel(R.id.quality_best, R.string.youtube_quality_best, "", bestBytes);
+    setChipLabel(R.id.quality_medium, R.string.youtube_quality_medium, "", medBytes);
+    setChipLabel(R.id.quality_low, R.string.youtube_quality_low, "", lowBytes);
+  }
+
+  long[] computeYtdlBucketSizes(JSONObject json) {
+    long bestV = 0, medV = 0, lowV = 0, bestAudio = 0;
+    double duration = json.optDouble("duration", 0);
+    JSONArray formats = json.optJSONArray("formats");
+    if (formats == null) return new long[]{0, 0, 0};
+    for (int i = 0; i < formats.length(); i++) {
+      JSONObject f = formats.optJSONObject(i);
+      if (f == null) continue;
+      String vcodec = f.optString("vcodec", "none");
+      String acodec = f.optString("acodec", "none");
+      long sz = f.optLong("filesize", 0);
+      if (sz <= 0) sz = f.optLong("filesize_approx", 0);
+      if (sz <= 0 && duration > 0) {
+        double tbr = f.optDouble("tbr", 0);
+        if (tbr > 0) sz = (long) ((tbr * 1000.0 * duration) / 8.0);
+      }
+      if ("none".equals(vcodec) && !"none".equals(acodec)) {
+        if (sz > bestAudio) bestAudio = sz;
+        continue;
+      }
+      if (!"none".equals(vcodec) && sz > 0) {
+        int h = f.optInt("height", 0);
+        boolean hasAudio = !"none".equals(acodec);
+        long total = hasAudio ? sz : sz;
+        if (total > bestV) bestV = total;
+        if (h > 0 && h <= 720 && total > medV) medV = total;
+        if (h > 0 && h <= 480 && total > lowV) lowV = total;
+      }
+    }
+    long outBest = bestV > 0 ? bestV + (bestAudio > 0 ? bestAudio : 0) : 0;
+    long outMed = medV > 0 ? medV + (bestAudio > 0 ? bestAudio : 0) : 0;
+    long outLow = lowV > 0 ? lowV + (bestAudio > 0 ? bestAudio : 0) : 0;
+    return new long[]{outBest, outMed, outLow};
+  }
+
+  boolean isUriReadable(Uri uri) {
+    if (uri == null) return false;
+    try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+      return afd != null && afd.getLength() != 0;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  void loadHistoryThumbnail(Uri uri, boolean isVideo, boolean isPhoto, ImageView thumbView, ImageView iconView) {
+    if (uri == null || (!isVideo && !isPhoto)) {
+      thumbView.setVisibility(View.GONE);
+      iconView.setVisibility(View.VISIBLE);
+      return;
+    }
+    final String key = uri.toString();
+    thumbView.setTag(key);
+    thumbView.setVisibility(View.GONE);
+    iconView.setVisibility(View.VISIBLE);
+
+    thumbPool.execute(() -> {
+      if (!isUriReadable(uri)) {
+        thumbCache.remove(key);
+        return;
+      }
+      Bitmap bm = thumbCache.get(key);
+      if (bm == null) {
+        if (isVideo) {
+          MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+          try {
+            mmr.setDataSource(this, uri);
+            bm = mmr.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+          } catch (Exception ignored) {
+          } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+          }
+        } else if (isPhoto) {
+          try (InputStream boundsIn = getContentResolver().openInputStream(uri)) {
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeStream(boundsIn, null, opts);
+            int sample = 1;
+            while (opts.outWidth / sample > 220 || opts.outHeight / sample > 220) sample *= 2;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+              BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+              decodeOpts.inSampleSize = sample;
+              bm = BitmapFactory.decodeStream(in, null, decodeOpts);
+            }
+          } catch (Exception ignored) {}
+        }
+        if (bm != null) {
+          int w = bm.getWidth();
+          int h = bm.getHeight();
+          if (w > 240 || h > 240) {
+            float scale = 240f / Math.max(w, h);
+            bm = Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), true);
+          }
+          thumbCache.put(key, bm);
+        }
+      }
+      final Bitmap finalBm = bm;
+      if (finalBm != null) {
+        runOnUiThread(() -> {
+          if (key.equals(thumbView.getTag())) {
+            thumbView.setImageBitmap(finalBm);
+            thumbView.setVisibility(View.VISIBLE);
+            iconView.setVisibility(View.GONE);
+          }
+        });
+      }
+    });
+  }
+
   View inflateMediaCard(ViewGroup parent, String title, String subtitle, int iconRes, View.OnClickListener onClick) {
     View card = getLayoutInflater().inflate(R.layout.row, parent, false);
     ((TextView) card.findViewById(R.id.row_title)).setText(title);
@@ -1223,6 +1641,9 @@ public class MainActivity extends AppCompatActivity {
               : title.endsWith(".mp4") ? R.drawable.ic_play
               : R.drawable.ic_image;
           final String fTitle = title;
+          Uri rowUri = dm.getUriForDownloadedFile(id);
+          boolean isVid = title.endsWith(".mp4");
+          boolean isImg = title.endsWith(".jpg") || title.endsWith(".jpeg") || title.endsWith(".png") || title.endsWith(".webp");
           View card = inflateMediaCard(recentList, title, sub, icon, v -> {
             Uri u = dm.getUriForDownloadedFile(id);
             String mime = dm.getMimeTypeForDownloadedFile(id);
@@ -1232,6 +1653,7 @@ public class MainActivity extends AppCompatActivity {
               item(dm, id, fTitle);
             }
           });
+          loadHistoryThumbnail(rowUri, isVid, isImg, card.findViewById(R.id.row_thumb), card.findViewById(R.id.row_icon));
           recentList.addView(card);
           added++;
         } while (added < 3 && c.moveToPrevious());
@@ -1293,6 +1715,18 @@ public class MainActivity extends AppCompatActivity {
           if ("video".equals(historyFilter) && !isVideo) continue;
           if ("audio".equals(historyFilter) && !isAudio) continue;
           if ("photo".equals(historyFilter) && !isPhoto) continue;
+          if (!"all".equals(historyDateFilter) && ts > 0) {
+            if ("today".equals(historyDateFilter)) {
+              Calendar cal = Calendar.getInstance();
+              cal.set(Calendar.HOUR_OF_DAY, 0);
+              cal.set(Calendar.MINUTE, 0);
+              cal.set(Calendar.SECOND, 0);
+              cal.set(Calendar.MILLISECOND, 0);
+              if (ts < cal.getTimeInMillis()) continue;
+            } else if ("week".equals(historyDateFilter)) {
+              if (ts < System.currentTimeMillis() - (7L * DAY_MS)) continue;
+            }
+          }
           if (!historyQuery.isEmpty() && !title.toLowerCase(Locale.ROOT).contains(historyQuery)) continue;
 
           String badge = st == DownloadManager.STATUS_SUCCESSFUL ? "✓"
@@ -1302,9 +1736,11 @@ public class MainActivity extends AppCompatActivity {
           if (ts > 0) sub.append(" • ").append(df.format(new Date(ts)));
 
           final String finalTitle = title;
+          Uri rowUri = st == DownloadManager.STATUS_SUCCESSFUL ? dm.getUriForDownloadedFile(id) : null;
           View card = inflateMediaCard(list, title, sub.toString(),
               isAudio ? R.drawable.ic_audio : isVideo ? R.drawable.ic_video : R.drawable.ic_image,
               v -> item(dm, id, finalTitle));
+          loadHistoryThumbnail(rowUri, isVideo, isPhoto, card.findViewById(R.id.row_thumb), card.findViewById(R.id.row_icon));
           card.setAlpha(0);
           card.setTranslationY(24);
           card.animate().alpha(1).translationY(0).setStartDelay(Math.min(shownCount, 8) * 30L);
@@ -1431,6 +1867,9 @@ public class MainActivity extends AppCompatActivity {
     String caption = "";
     if (pendingMedia != null) {
       caption = pendingMedia.optString("desc", "");
+    } else if (pendingYtdlMeta != null) {
+      caption = pendingYtdlMeta.optString("description", "");
+      if (caption.isEmpty()) caption = pendingYtdlMeta.optString("title", "");
     } else if (pendingVideoInfo != null) {
       if (pendingVideoInfo.getDescription() != null && !pendingVideoInfo.getDescription().isEmpty()) {
         caption = pendingVideoInfo.getDescription();
@@ -1497,11 +1936,19 @@ public class MainActivity extends AppCompatActivity {
         String titleValue = item.optString("desc");
         if (titleValue.isEmpty()) titleValue = item.getJSONObject("author").getString("uniqueId");
         final String title = titleValue;
+        final JSONObject authorObj = item.optJSONObject("author");
+        final String ttAuthor = authorObj != null ? authorObj.optString("uniqueId", "") : "";
         JSONObject video = item.optJSONObject("video");
         final String cover = video != null ? video.optString("cover", "") : "";
+        final int ttDur = video != null ? video.optInt("duration", 0) : 0;
+        final JSONObject stObj = item.optJSONObject("stats");
+        final long ttViews = stObj != null ? stObj.optLong("views", 0) : 0;
+        final long ttLikes = stObj != null ? stObj.optLong("likes", 0) : 0;
+        final long ttComments = stObj != null ? stObj.optLong("comments", 0) : 0;
+        final long ttShares = stObj != null ? stObj.optLong("shares", 0) : 0;
         runOnUiThread(() -> {
           ((TextView) findViewById(R.id.download_name)).setText(title);
-          findViewById(R.id.download_duration).setVisibility(View.GONE);
+          populateDownloadInfo(ttAuthor, ttDur, ttViews, ttLikes, ttComments, ttShares);
           updateQualityChipLabels(item);
           updateQualitySectionVisibility();
           findViewById(R.id.download_start).setEnabled(true);
@@ -1527,24 +1974,26 @@ public class MainActivity extends AppCompatActivity {
       }
       YoutubeDLRequest req = new YoutubeDLRequest(url);
       req.addOption("--no-playlist");
-      VideoInfo info = YoutubeDL.getInstance().getInfo(req);
-      pendingVideoInfo = info;
+      req.addOption("--dump-json");
+      String rawJson = YoutubeDL.getInstance().execute(req, null, null).getOut();
+      JSONObject meta = new JSONObject(rawJson);
+      pendingYtdlMeta = meta;
+      pendingVideoInfo = null;
       pendingMedia = null;
-      final String title = (info.getTitle() != null && !info.getTitle().isEmpty())
-          ? info.getTitle()
-          : (info.getUploader() != null && !info.getUploader().isEmpty() ? info.getUploader() : pendingPlatform);
-      final String durText = formatDuration(info.getDuration());
-      final String thumb = info.getThumbnail() != null ? info.getThumbnail() : "";
+      String rawTitle = meta.optString("title", "");
+      String uploader = meta.optString("uploader", meta.optString("channel", ""));
+      final String title = !rawTitle.isEmpty() ? rawTitle : (!uploader.isEmpty() ? uploader : pendingPlatform);
+      final int durSec = (int) Math.round(meta.optDouble("duration", 0));
+      final long views = meta.optLong("view_count", 0);
+      final long likes = meta.optLong("like_count", 0);
+      final long comments = meta.optLong("comment_count", 0);
+      final long shares = meta.optLong("repost_count", 0);
+      final long[] bucketSizes = computeYtdlBucketSizes(meta);
+      final String thumb = meta.optString("thumbnail", "");
       runOnUiThread(() -> {
         ((TextView) findViewById(R.id.download_name)).setText(title);
-        TextView durView = findViewById(R.id.download_duration);
-        if (!durText.isEmpty()) {
-          durView.setText(durText);
-          durView.setVisibility(View.VISIBLE);
-        } else {
-          durView.setVisibility(View.GONE);
-        }
-        updateYtdlQualityChipLabels();
+        populateDownloadInfo(uploader, durSec, views, likes, comments, shares);
+        updateYtdlQualityChipLabelsWithSizes(bucketSizes[0], bucketSizes[1], bucketSizes[2]);
         updateQualitySectionVisibility();
         findViewById(R.id.download_start).setEnabled(true);
         if (autoStartOnReady) {
@@ -1564,6 +2013,7 @@ public class MainActivity extends AppCompatActivity {
       runOnUiThread(() -> {
         pendingMedia = null;
         pendingVideoInfo = null;
+        pendingYtdlMeta = null;
         autoStartOnReady = false;
         ((TextView) findViewById(R.id.download_name)).setText(R.string.preview_unavailable_title);
         ((TextView) findViewById(R.id.download_error)).setText(
@@ -1656,7 +2106,7 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void startYtdlDownload(long gen) {
-    final VideoInfo info = pendingVideoInfo;
+    final JSONObject meta = pendingYtdlMeta;
     final String url = pendingUrl;
     final String fmt = downloadFormat;
     final String qual = downloadQuality;
@@ -1665,11 +2115,11 @@ public class MainActivity extends AppCompatActivity {
     activeYtdlProcessId = processId;
     new Thread(() -> {
       try {
-        String author = info.getUploader() != null && !info.getUploader().isEmpty()
-            ? info.getUploader() : pendingPlatform.toLowerCase(Locale.ROOT);
-        String title = info.getTitle() != null ? info.getTitle() : "";
-        String idStr = info.getId() != null ? info.getId() : "media";
-        String baseName = Tt.safeFileName(author, title, idStr);
+        String uploader = meta != null ? meta.optString("uploader", meta.optString("channel", "")) : "";
+        String author = !uploader.isEmpty() ? uploader : pendingPlatform.toLowerCase(Locale.ROOT);
+        String title = meta != null ? meta.optString("title", "") : "";
+        String idStr = meta != null ? meta.optString("id", "media") : "media";
+        String baseName = makeFileName(author, title, idStr);
         File outDir = new File(Environment.getExternalStoragePublicDirectory(dir("." + ext)), "Kadro");
         if (!outDir.exists()) outDir.mkdirs();
         YoutubeDLRequest request = buildYtdlDownloadRequest(url, fmt, qual, outDir, baseName);
@@ -1677,16 +2127,24 @@ public class MainActivity extends AppCompatActivity {
           if (monitorGeneration != gen) return kotlin.Unit.INSTANCE;
           final int pct = (int) Math.max(0, Math.min(100, progress));
           final long eta = etaInSeconds;
+          String speed = "";
+          if (line != null) {
+            Matcher sm = YTDLP_SPEED_PATTERN.matcher(line);
+            if (sm.find()) speed = sm.group(1);
+          }
+          final String fSpeed = speed;
           runOnUiThread(() -> {
             com.google.android.material.progressindicator.LinearProgressIndicator bar =
                 findViewById(R.id.download_progress);
             if (progress >= 0) {
               bar.setIndeterminate(false);
               bar.setProgressCompat(pct, true);
-              ((TextView) findViewById(R.id.download_progress_text)).setText(pct + "%");
+              String label = pct + "%" + (fSpeed.isEmpty() ? "" : " • " + fSpeed);
+              ((TextView) findViewById(R.id.download_progress_text)).setText(label);
             } else {
               bar.setIndeterminate(true);
-              ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.downloading);
+              ((TextView) findViewById(R.id.download_progress_text)).setText(
+                  fSpeed.isEmpty() ? getString(R.string.downloading) : getString(R.string.downloading) + " • " + fSpeed);
             }
             TextView remaining = findViewById(R.id.download_remaining);
             if (eta > 0 && eta < 3600) {
@@ -1734,11 +2192,11 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void startDownload() {
-    if (pendingMedia == null && pendingVideoInfo == null) {
+    if (pendingMedia == null && pendingYtdlMeta == null) {
       toast(R.string.wait);
       return;
     }
-    if (pendingVideoInfo != null) {
+    if (pendingYtdlMeta != null) {
       final long gen = ++monitorGeneration;
       findViewById(R.id.download_progress_card).setVisibility(View.VISIBLE);
       findViewById(R.id.download_actions).setVisibility(View.GONE);
@@ -1758,7 +2216,7 @@ public class MainActivity extends AppCompatActivity {
     ((TextView) findViewById(R.id.download_remaining)).setText(R.string.size_unknown);
     new Thread(() -> {
       try {
-        String baseName = Tt.safeFileName(
+        String baseName = makeFileName(
             pendingMedia.getJSONObject("author").optString("uniqueId", "tiktok"),
             pendingMedia.optString("desc", ""),
             pendingMedia.optString("id", "video"));
@@ -1938,6 +2396,7 @@ public class MainActivity extends AppCompatActivity {
             }
           }
           final long fEta = etaSeconds;
+          final double fBps = smoothedBps;
 
           runOnUiThread(() -> {
             com.google.android.material.progressindicator.LinearProgressIndicator bar =
@@ -1952,6 +2411,10 @@ public class MainActivity extends AppCompatActivity {
             String sizeText = total > 0
                 ? downloadedText + " / " + android.text.format.Formatter.formatShortFileSize(this, total)
                 : downloadedText;
+            if (fBps > 1024) {
+              String speedText = android.text.format.Formatter.formatShortFileSize(this, (long) fBps) + "/s";
+              sizeText += " • " + speedText;
+            }
             ((TextView) findViewById(R.id.download_progress_text)).setText(sizeText);
             TextView remaining = findViewById(R.id.download_remaining);
             if (fEta >= 0) remaining.setText(formatEta(fEta));

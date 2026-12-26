@@ -1,5 +1,26 @@
 # Changelog
 
+## Kadro v1.5-beta
+
+### Design & UX
+- **Removed "Compact interface"** setting (unused / redundant).
+- **Fixed bottom navigation label bug** on *Files & History* using a crisp short tab label (`Files` / `Pliki` / `Archivos` / `Fichiers` / `Dateien`) with `labelVisibilityMode="labeled"` and a full *Files & History* heading inside the page.
+- **Smart thumbnails in Files & History & Recent Downloads:** Rounded `52×52dp` real video/photo thumbnails loaded asynchronously with `LruCache` — **automatically checks file existence and falls back to the icon if the file was deleted**.
+- **Adaptive preview card:** Smoothly fits both vertical (9:16) TikToks and horizontal (16:9) YouTube/Facebook videos without excessive black letterboxing.
+- **Rich Media Info card on Download screen:** Shows **creator (`@author` / uploader)**, **duration**, and stats (**views, likes, comments, shares**) plus **estimated/exact file sizes** inside quality chips for both TikTok and `yt-dlp`.
+
+### New Features
+- **Live download speed (`MB/s` / `KB/s`):** Shown alongside percentage/size and ETA for both TikTok (`DownloadManager`) and `yt-dlp`.
+- **Save frame (Snapshot) in Media3 player:** One-tap camera button captures the current video frame as a `.jpg` in `Pictures/Kadro`.
+- **Short clean filenames toggle:** Option in Settings → General to save as `@author_id` without hashtags/descriptions.
+- **Recent links history (last 5):** Clock icon next to the link box opens the last 5 links with one tap (or clears them).
+- **Date filters in Files & History:** `Any time` / `Today` / `This week` chips alongside search and media-type filters.
+- **Mobile data warning for batch queue:** Asks for confirmation before queuing 2+ links when not on Wi-Fi.
+- **Settings backup & restore (JSON):** Export and import all app preferences from Settings → General.
+- **YouTube audio-only (`MP3`) default toggle:** Automatically selects `MP3` when opening a YouTube link without overriding your default format for other platforms.
+
+---
+
 ## Kadro v1.4-beta
 
 ### New Features

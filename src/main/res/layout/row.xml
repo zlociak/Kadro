@@ -15,15 +15,34 @@
       android:layout_height="wrap_content"
       android:gravity="center_vertical"
       android:orientation="horizontal"
-      android:paddingHorizontal="14dp"
-      android:paddingVertical="12dp">
-    <ImageView
-        android:id="@+id/row_icon"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:contentDescription="@null"
-        app:tint="?attr/colorPrimary"
-        android:src="@drawable/ic_video"/>
+      android:paddingHorizontal="12dp"
+      android:paddingVertical="10dp">
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        app:cardCornerRadius="14dp"
+        app:cardBackgroundColor="?colorSurfaceContainerHighest"
+        app:strokeWidth="0dp">
+      <FrameLayout
+          android:layout_width="match_parent"
+          android:layout_height="match_parent">
+        <ImageView
+            android:id="@+id/row_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            app:tint="?attr/colorPrimary"
+            android:src="@drawable/ic_video"/>
+        <ImageView
+            android:id="@+id/row_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone"/>
+      </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"

@@ -237,7 +237,23 @@ class Tt {
         : struct.optString("authorName", "");
     if (authorName.isEmpty()) authorName = struct.optString("authorName", "");
     author.put("uniqueId", authorName.isEmpty() ? "TikTok" : authorName);
+    String nickname = authorData != null ? authorData.optString("nickname", "") : "";
+    if (!nickname.isEmpty()) author.put("nickname", nickname);
     out.put("author", author);
+    JSONObject statsObj = new JSONObject();
+    JSONObject statsData = struct.optJSONObject("stats");
+    if (statsData == null) statsData = struct.optJSONObject("statsV2");
+    if (statsData != null) {
+      long likes = statsData.optLong("diggCount", statsData.optLong("likeCount", 0));
+      long shares = statsData.optLong("shareCount", 0);
+      long comments = statsData.optLong("commentCount", 0);
+      long views = statsData.optLong("playCount", statsData.optLong("viewCount", 0));
+      if (likes > 0) statsObj.put("likes", likes);
+      if (shares > 0) statsObj.put("shares", shares);
+      if (comments > 0) statsObj.put("comments", comments);
+      if (views > 0) statsObj.put("views", views);
+    }
+    out.put("stats", statsObj);
     JSONObject video = new JSONObject();
     JSONObject videoData = struct.optJSONObject("video");
     if (videoData != null) {
@@ -262,6 +278,10 @@ class Tt {
           if (vUrl.isEmpty()) continue;
           long br = entry.optLong("Bitrate", entry.optLong("bitrate", 0));
           long sz = playObj != null ? playObj.optLong("DataSize", playObj.optLong("data_size", 0)) : 0;
+          int vDur = videoData.optInt("duration", videoData.optInt("Duration", 0));
+          if (sz <= 0 && br > 0 && vDur > 0) {
+            sz = (br * vDur) / 8L;
+          }
           String gear = entry.optString("GearName", entry.optString("gear_name", ""));
           String label = formatResolutionLabel(playObj, gear);
           variants.add(new StreamVariant(vUrl, br, sz, label, urls));
@@ -303,6 +323,8 @@ class Tt {
       addUnique(fallbacks, lowUrl);
       addUnique(fallbacks, playUrl);
 
+      int videoDuration = videoData.optInt("duration", videoData.optInt("Duration", 0));
+      if (videoDuration > 0) video.put("duration", videoDuration);
       video.put("cover", cover);
       video.put("best", bestUrl);
       video.put("playAddr", mediumUrl);
