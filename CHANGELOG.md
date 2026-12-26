@@ -1,3 +1,24 @@
+## 1.6-beta
+### Cleanup, UI & Stability
+- Removed unused JSON Settings export/import buttons.
+- Fixed Auto-Clean Manager chip row wrapping (`Off`, `7 days`, `14 days`, `30 days`, `60 days`) so chips no longer clip or hide off-screen.
+- Removed the "Rich animations" toggle while keeping smooth Material 3 transitions always enabled safely.
+- Merged **Check for updates** and **Update download engine (`yt-dlp`)** into a single button that checks both and reports a combined result.
+- Hardened UI/background lifecycle guards (`isAlive()`) and haptic feedback on completion/errors.
+
+### New Features
+- **Other versions / Rollback** button in *Settings → General* to browse the last 15 GitHub releases, download any APK, or open its release page (with a downgrade note for Android).
+- **Paste & Go** button next to the home Download button.
+- **Copy link** action inside *Files & History* item menu.
+- **Sorting** (*Newest*, *Oldest*, *Largest*, *Name A–Z*) in *Files & History*.
+- **Storage stats breakdown** (total size + video/audio counts) and **Open downloads folder** button.
+- **Duplicate download warning** (*Open existing* / *Download again*).
+- **Haptic feedback** toggle (enabled by default).
+- **Optional `cookies.txt` import** in *Settings → General* (for login-gated Facebook/Instagram links).
+- **SponsorBlock for YouTube** (optional, **OFF by default**) via `yt-dlp` `--sponsorblock-remove`.
+- **Optional Trim (Start – End time)** on the download screen using `yt-dlp` `--download-sections`.
+- **Optional Subtitles (`.srt`)** toggle for YouTube video downloads.
+
 ## 1.5.3-beta
 - Fixed Settings Appearance screen showing the onboarding "Next" button (`R.id.done` hidden by default in layout and only styled/shown during active setup steps).
 - Fixed bottom/top bar randomly disappearing by removing overlapping `TransitionManager.beginDelayedTransition` calls in `onCreate`/`onResume`, ending active transitions before starting new ones, and explicitly restoring chrome visibility/alpha.
