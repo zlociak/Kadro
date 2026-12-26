@@ -186,4 +186,7 @@ UI: Material Components for Android — Apache License 2.0.</string>
   <string name="player_snapshot">Guardar fotograma</string>
   <string name="snapshot_saved">Fotograma guardado en Pictures/Kadro</string>
   <string name="snapshot_failed">No se pudo guardar el fotograma</string>
+  <string name="about_report_bug">Informar de un error en GitHub</string>
+  <string name="crash_dialog_title">Kadro — último error</string>
+  <string name="crash_report_github">Informar en GitHub</string>
 </resources>

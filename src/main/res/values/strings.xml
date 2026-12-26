@@ -185,4 +185,7 @@ UI powered by Material Components for Android — Apache License 2.0.</string>
   <string name="player_snapshot">Save frame</string>
   <string name="snapshot_saved">Frame saved to Pictures/Kadro</string>
   <string name="snapshot_failed">Could not save frame</string>
+  <string name="about_report_bug">Report a bug on GitHub</string>
+  <string name="crash_dialog_title">Kadro — last error</string>
+  <string name="crash_report_github">Report on GitHub</string>
 </resources>

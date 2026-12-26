@@ -186,4 +186,7 @@ UI : Material Components for Android — Apache License 2.0.</string>
   <string name="player_snapshot">Capturer l’image</string>
   <string name="snapshot_saved">Image enregistrée dans Pictures/Kadro</string>
   <string name="snapshot_failed">Impossible d’enregistrer l’image</string>
+  <string name="about_report_bug">Signaler un bug sur GitHub</string>
+  <string name="crash_dialog_title">Kadro — dernière erreur</string>
+  <string name="crash_report_github">Signaler sur GitHub</string>
 </resources>

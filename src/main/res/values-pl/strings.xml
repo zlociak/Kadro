@@ -185,4 +185,7 @@ Interfejs: Material Components for Android — Apache License 2.0.</string>
   <string name="player_snapshot">Zapisz klatkę</string>
   <string name="snapshot_saved">Zapisano klatkę w Pictures/Kadro</string>
   <string name="snapshot_failed">Nie udało się zapisać klatki</string>
+  <string name="about_report_bug">Zgłoś błąd na GitHubie</string>
+  <string name="crash_dialog_title">Kadro — ostatni błąd</string>
+  <string name="crash_report_github">Zgłoś na GitHubie</string>
 </resources>

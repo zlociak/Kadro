@@ -1034,6 +1034,14 @@
                   android:layout_marginTop="12dp"
                   android:text="@string/about_source"
                   app:icon="@drawable/ic_globe"/>
+              <Button
+                  android:id="@+id/about_report_bug"
+                  style="@style/Widget.Material3.Button.TonalButton"
+                  android:layout_width="match_parent"
+                  android:layout_height="52dp"
+                  android:layout_marginTop="8dp"
+                  android:text="@string/about_report_bug"
+                  app:icon="@drawable/ic_info"/>
             </LinearLayout>
           </com.google.android.material.card.MaterialCardView>
           <Button
