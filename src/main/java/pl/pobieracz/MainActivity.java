@@ -717,8 +717,15 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void pasteAndGo() {
-    String clip = readClipboardUrl();
-    if (clip == null || clip.isEmpty()) {
+    String clip = "";
+    try {
+      ClipboardManager cm = getSystemService(ClipboardManager.class);
+      if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null && cm.getPrimaryClip().getItemCount() > 0) {
+        CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+        if (cs != null) clip = cs.toString().trim();
+      }
+    } catch (Exception ignored) {}
+    if (clip.isEmpty()) {
       toast(R.string.bad);
       return;
     }
@@ -937,7 +944,7 @@ public class MainActivity extends AppCompatActivity {
           haptic(false);
           toast(R.string.check_both_app_fail);
         } else if (!fAppOk) {
-          toast(getString(R.string.check_both_app_fail) + " " + ytdlMsg);
+          Toast.makeText(this, getString(R.string.check_both_app_fail) + " " + ytdlMsg, Toast.LENGTH_LONG).show();
         } else if (fYtdlUpdated) {
           haptic(true);
           toast(R.string.check_both_ytdl_updated);
