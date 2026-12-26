@@ -1,16 +1,14 @@
 <div align="center">
 
-<img src="docs/kadro.png" width="96" height="96" alt="Kadro Icon" />
-
 # Kadro
 
-**A minimalist media downloader for Android, built with Material Design 3.**
+**A minimalist, ad-free media downloader & toolkit for Android, built with Material Design 3.**
 
-Save videos, audio, and photo slideshows from **TikTok**, **YouTube**, **Instagram**, and **Facebook** — no ads, no analytics, and no third-party downloader websites.
+Save videos, audio, GIFs, ringtones, subtitles, and photo slideshows from **12+ platforms** — no ads, no analytics, and no third-party downloader websites.
 
-[[https://img.shields.io/github/v/release/zlociak/Kadro?style=for-the-badge&color=6750A4&label=Release]](https://github.com/zlociak/Kadro/releases/latest)
-[[https://img.shields.io/github/actions/workflow/status/zlociak/Kadro/apk.yml?style=for-the-badge&color=1E8E3E&label=Build]](https://github.com/zlociak/Kadro/actions)
-[[https://img.shields.io/badge/License-MIT-49454F?style=for-the-badge]](LICENSE)
+[![Release](https://img.shields.io/github/v/release/zlociak/Kadro?style=for-the-badge&color=6750A4&label=Release)](https://github.com/zlociak/Kadro/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/zlociak/Kadro/apk.yml?style=for-the-badge&color=1E8E3E&label=Build)](https://github.com/zlociak/Kadro/actions)
+[![License](https://img.shields.io/badge/License-GPL%20v3.0-49454F?style=for-the-badge)](LICENSE)
 
 [**Download Latest APK**](https://github.com/zlociak/Kadro/releases/latest) · [Features](#features) · [How to use](#how-to-use) · [Languages](#languages) · [Open-source](#open-source-libraries)
 
@@ -22,47 +20,35 @@ Save videos, audio, and photo slideshows from **TikTok**, **YouTube**, **Instagr
 
 | Platform | What you can save | Engine |
 | :--- | :--- | :--- |
-| **TikTok** | Videos (MP4), audio (MP3), photo slideshows | Built-in parser + automatic `yt-dlp` fallback |
-| **YouTube** | Videos & Shorts (`1080p+`, `720p`, `480p` MP4) and audio (MP3) | `youtubedl-android` (`yt-dlp` + `FFmpeg`) |
-| **Instagram** | Public Reels, videos, and audio | `youtubedl-android` (`yt-dlp` + `FFmpeg`) |
-| **Facebook** | Public videos, Reels, and audio | `youtubedl-android` (`yt-dlp` + `FFmpeg`) |
+| **TikTok** | Videos (MP4), audio (MP3), photo slideshows, GIFs, ringtones | Fast built-in parser + automatic `yt-dlp` fallback |
+| **YouTube & YT Music** | Videos, Shorts, Playlists (picker up to 50), `MP3`, subtitles (`.srt`), SponsorBlock | `youtubedl-android` (`yt-dlp` + `FFmpeg`) |
+| **Instagram & Facebook** | Public Reels, videos, audio (with Facebook redirect/canonical resolver) | `youtubedl-android` (`yt-dlp` + `FFmpeg`) |
+| **X / Twitter, Reddit, Twitch, SoundCloud, Vimeo, Pinterest, Dailymotion** | Videos, clips, audio, GIFs, ringtones | `youtubedl-android` (`yt-dlp` + `FFmpeg`) |
 
-## Features
+## Key Features (v2.0)
 
-| | Feature | Description |
-| :---: | :--- | :--- |
-| 🔗 | **Share or paste** | Share directly from supported apps, use the clipboard banner, or paste links manually |
-| 🏷️ | **Platform badges** | Automatic colored badge for TikTok, YouTube, Instagram, and Facebook |
-| 👀 | **Preview first** | Vertical 9:16 preview with title/caption and video duration before downloading |
-| 🎬 | **Video & audio** | Save as `MP4` with quality choice or extract audio as `MP3` |
-| 🖼️ | **Slideshows** | Download individual photos from TikTok slideshow posts with `X / Y` progress |
-| 📚 | **Multi-link queue** | Paste multiple links (even from different platforms) and queue them all at once |
-| ▶️ | **Built-in player** | Minimalist **AndroidX Media3 (ExoPlayer)** with speed (`0.5×`–`2×`), loop, and mute |
-| 📊 | **Live progress & ETA** | Real-time percentage, file size, smoothed remaining time, and cancel on exit |
-| 🗂️ | **Files & History** | Search bar, type filters, file stats, quick actions, and single-file Move to Trash |
-| 🧹 | **Auto-clean manager** | Optional (`7 / 14 / 30 / 60` days) — moves old downloads safely to Trash (Android 11+) |
-| 📶 | **Wi-Fi only** | Optionally block downloads over mobile data |
-| 🔄 | **Updates** | Automatic daily GitHub Releases check + in-app **Update download engine (`yt-dlp`)** |
+- **4 Output Modes:** `MP4` video, `MP3` audio (`320 / 192 / 128 kbps`), animated **`GIF`** (480px, 12fps, max 20s via FFmpeg), and **`Ringtone`** (saved directly to `Ringtones/Kadro`).
+- **Interactive Live Trim:** Material 3 `RangeSlider` synced with `Start`/`End` inputs, quick presets (*First 15s / First 30s / Last 30s*), strict time validation, and **loop preview** in Media3 ExoPlayer.
+- **Active Download Queue Mini-Panel:** Live progress, speed, ETA, per-item cancel, cancel all, clear done, and retry failed right on the Home screen.
+- **Multi-Select YouTube Playlist Picker:** Browse up to 50 videos with durations and queue only the ones you want.
+- **Local Offline FFmpeg Tools:** Inside *Files & History*, extract `MP3`, convert clips to `GIF`, save as ringtone, rename files, view technical metadata, or re-download from the clean source link.
+- **Upgraded Media3 Player:** `−10s` / `+10s` skip, **A–B loop markers**, frame snapshot (`Pictures/Kadro`), speed (`0.5×`–`2×`), repeat, and persistent mute.
+- **Smart Link Hygiene:** Automatically strips tracking parameters (`utm_*`, `si`, `igsh`, `fbclid`, etc.), includes dismissible clipboard banner, *Paste & Go*, and Quick Settings tile.
+- **Files & History:** Search, type filters (*All / Video / Audio / Photo / GIF*), date filters, locale-aware sorting, storage breakdown, duplicate warning, and optional **Auto-Clean Manager** (`7 / 14 / 30 / 60` days, safe Trash on Android 11+).
+- **Updates & Diagnostics:** Merged **App + `yt-dlp` update check**, **Other versions / Rollback** (last 15 releases), **Crash Logger**, and **Engine Diagnostics** card.
 
 ## Personalization
 
-- **Themes** — System default, light, and dark modes
-- **Colors** — Material You dynamic color (Android 12+) plus preset accent color swatches
-- **Layout** — Compact interface mode and toggleable animations
+- **Themes:** System default, Light, and Dark modes
+- **Colors:** Material You dynamic color (Android 12+) plus 7 preset swatches
+- **App Icons:** *Violet*, *Sunset*, and *Mint* adaptive icons
+- **Filename Templates:** *Author + Title*, *Short (Author + ID)*, *Title only*, or *Date + Author*
 
 ## Install
 
 1. Download **`Kadro.apk`** from the [Releases](https://github.com/zlociak/Kadro/releases/latest) page.
 2. Open the file on your Android device *(64-bit `arm64-v8a`, Android 8.0+)*.
 3. If prompted, allow installing apps from this source.
-
-## How to use
-
-1. Share a link directly to **Kadro**, or copy and paste a link from TikTok, YouTube, Instagram, or Facebook.
-2. Choose **Video (MP4)** or **Audio (MP3)** and pick your preferred quality.
-3. Tap **Download now**.
-
-> **Storage:** Files are saved to `Download/Kadro`. With *Save to gallery folders* enabled, they go to the `Kadro` folder inside `Movies`, `Music`, or `Pictures`.
 
 ## Languages
 
@@ -74,11 +60,9 @@ Save videos, audio, and photo slideshows from **TikTok**, **YouTube**, **Instagr
 | 🇫🇷 | Français |
 | 🇩🇪 | Deutsch |
 
-Only stable, maintained translations are included. Pull requests improving `src/main/res/values-*/strings.xml` are welcome.
-
 ## Open-source Libraries
 
-Kadro uses the following open-source components (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for details):
+See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for full details:
 
 - **[AndroidX Media3 (ExoPlayer)](https://github.com/androidx/media)** — Apache License 2.0
 - **[youtubedl-android](https://github.com/yausername/youtubedl-android)** — GPL-3.0
@@ -88,13 +72,8 @@ Kadro uses the following open-source components (see [`THIRD_PARTY_NOTICES.md`](
 
 ## Privacy & Build
 
-- **No ads, no analytics.** Kadro connects directly to the selected platform to fetch media and to GitHub to check for app / `yt-dlp` updates — no third-party downloader servers are involved.
-- **Automated builds.** GitHub Actions (`.github/workflows/apk.yml`) builds and publishes `Kadro.apk` automatically.
-- **Signing.** `kadro.keystore` is public so updates install cleanly over previous versions. Only install APKs from this repository's official Releases.
-
-## Disclaimer
-
-Kadro is not affiliated with TikTok, YouTube, Instagram, or Facebook. Platforms change frequently, so downloading may occasionally break until the app or `yt-dlp` engine is updated. Please download content for personal use only, respect creators' rights, and follow each platform's Terms of Service.
+- **No ads, no analytics.** Connects only to the selected platform and GitHub Releases / `yt-dlp` updates.
+- **Automated builds.** GitHub Actions (`.github/workflows/apk.yml`) builds and signs `Kadro.apk` with the public `kadro.keystore` so updates install cleanly.
 
 ---
 

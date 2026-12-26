@@ -1,98 +1,67 @@
-## 1.6.1-beta
-- **Auto-hide keyboard:** Automatically closes the soft keyboard when opening the Download screen, pressing *Paste & Go*, or switching tabs so it no longer covers the format/quality/trim options.
-- **Shorter Trim input hints:** Shortened `Start` / `End` hints across all 5 languages (`Start (00:15)` / `Koniec (01:30)`) so they never get truncated on smaller screens.
-- **Removed `cookies.txt` import:** Cleaned up the optional cookies UI and logic from *Settings → General*.
-
-## 1.6-beta
-### Cleanup, UI & Stability
-- Removed unused JSON Settings export/import buttons.
-- Fixed Auto-Clean Manager chip row wrapping (`Off`, `7 days`, `14 days`, `30 days`, `60 days`) so chips no longer clip or hide off-screen.
-- Removed the "Rich animations" toggle while keeping smooth Material 3 transitions always enabled safely.
-- Merged **Check for updates** and **Update download engine (`yt-dlp`)** into a single button that checks both and reports a combined result.
-- Hardened UI/background lifecycle guards (`isAlive()`) and haptic feedback on completion/errors.
-
-### New Features
-- **Other versions / Rollback** button in *Settings → General* to browse the last 15 GitHub releases, download any APK, or open its release page (with a downgrade note for Android).
-- **Paste & Go** button next to the home Download button.
-- **Copy link** action inside *Files & History* item menu.
-- **Sorting** (*Newest*, *Oldest*, *Largest*, *Name A–Z*) in *Files & History*.
-- **Storage stats breakdown** (total size + video/audio counts) and **Open downloads folder** button.
-- **Duplicate download warning** (*Open existing* / *Download again*).
-- **Haptic feedback** toggle (enabled by default).
-- **Optional `cookies.txt` import** in *Settings → General* (for login-gated Facebook/Instagram links).
-- **SponsorBlock for YouTube** (optional, **OFF by default**) via `yt-dlp` `--sponsorblock-remove`.
-- **Optional Trim (Start – End time)** on the download screen using `yt-dlp` `--download-sections`.
-- **Optional Subtitles (`.srt`)** toggle for YouTube video downloads.
-
-## 1.5.3-beta
-- Fixed Settings Appearance screen showing the onboarding "Next" button (`R.id.done` hidden by default in layout and only styled/shown during active setup steps).
-- Fixed bottom/top bar randomly disappearing by removing overlapping `TransitionManager.beginDelayedTransition` calls in `onCreate`/`onResume`, ending active transitions before starting new ones, and explicitly restoring chrome visibility/alpha.
-- Upgraded Facebook downloader resolution: desktop Chrome User-Agent, `og:url`/canonical HTML extraction, tracking parameter stripping, and automatic `story.php` -> `/videos/`, `/watch/?v=`, `/reel/` fallback candidates before failing.
-
 # Changelog
 
-## Kadro v1.5.2-beta (Hotfix)
-- **Facebook `/share/` & `fb.watch` redirect resolver:** Unwraps `facebook.com/share/r/...` and `/login/?next=...` redirects (stripping tracking query params like `rdid` / `_fb_noscript` / `share_url`) before passing the URL to `yt-dlp`, plus passes browser `User-Agent` and `Accept-Language` headers for Facebook requests.
+## 2.0.0-beta (Kadro 2.0)
+### Major New Features
+- **4 Output Modes on Download Screen:** **MP4 Video**, **MP3 Audio** (with `320 / 192 / 128 kbps` bitrate selector), **GIF** (bundled FFmpeg `palettegen`/`paletteuse`, 480px, 12fps, max 20s, saved to `Pictures/Kadro`), and **Ringtone** (trimmed MP3 saved straight to `Ringtones/Kadro`).
+- **Interactive Live Trim (`RangeSlider` + Loop Preview):** Two-way synced slider and `Start` / `End` fields, live selected duration label, quick presets (*First 15s*, *First 30s*, *Last 30s*, *Reset*), strict time validation, and **Preview cut (loop)** in Media3 ExoPlayer.
+- **Active Download Queue Mini-Panel:** Live Home card showing platform badge, title, progress bar, speed (`MB/s` / `KB/s`), ETA, **per-item cancel**, **Cancel all**, **Clear done**, and **Retry failed**.
+- **YouTube Multi-Select Playlist Picker:** Fetches up to 50 items with titles and durations, with checkboxes and *Select all / Deselect all*. Now detects `watch?v=...&list=` and `music.youtube.com/playlist?list=` too.
+- **Expanded Platform Support (12 platforms):** TikTok, YouTube, YouTube Music, Instagram, Facebook, X/Twitter (plus `fxtwitter`/`vxtwitter`), Reddit, Twitch, SoundCloud, Vimeo, Pinterest, and Dailymotion — with automatic tracking-parameter URL cleaner (`utm_*`, `si`, `igsh`, `fbclid`, etc.).
+- **Local Offline FFmpeg Tools in Files & History:** One-tap **Extract MP3**, **Convert to GIF** (custom start & duration), **Save as ringtone**, **Rename file**, **File details** (resolution, duration, bitrate, size, source link), **Download again**, and **GIF** filter chip.
+- **Upgraded Media3 Player:** Added `−10s` / `+10s` skip buttons, **A–B loop markers** (*Set A*, *Set B*, *Clear A–B*), and **Use cut** to apply markers directly to Trim.
+- **Customization & Diagnostics:** Restored **App Icon Switcher** (*Violet*, *Sunset*, *Mint*), added **Filename Template** picker (*Author + Title*, *Short*, *Title only*, *Date + Author*), **Embed cover & metadata** toggle, **Subtitle language** picker, **Default MP3 bitrate**, **Home stats pill**, dismissible **Clipboard banner** with clean URL preview, and **Engine Diagnostics** card (*Copy diagnostics*).
+
+### Bug Fixes & Refactoring
+- Removed stray duplicate `MainActivity.java` from the repository root.
+- Split monolithic `MainActivity.java` into modular helpers (`TimeUtils.java`, `MediaLinks.java`, `FacebookResolver.java`, `DownloadOptions.java`, `QueueManager.java`, `Work.java`).
+- Fixed `saveUrlForDownload` & `registerYtdlFile`: source URLs are now saved for **all TikTok downloads** and **every queue/playlist item** (fixes *Copy link* and *Duplicate warning*).
+- Fixed `startQueueDownload` reading UI views from a background thread (now uses immutable `DownloadOptions` snapshot).
+- Fixed `auto_updates` toggle being ignored by the 7-day `yt-dlp` background updater, and updated `engine_at` after manual checks.
+- Fixed blind `yt-dlp` update+retry on every error (now smart extractor-only retry on Wi-Fi, toggleable via `auto_retry_engine`).
+- Fixed `computeYtdlBucketSizes` dead ternary and stopped double-counting audio size for muxed streams.
+- Fixed `pasteAndGo()` to extract clean supported URLs instead of pasting raw text.
+- Added strict `TimeUtils.validateTrim()` and changed trim inputs to `text` with `digits="0123456789:"` so `:` works on all keyboards.
+- Added `isAlive()` lifecycle guards across background `runOnUiThread` callbacks.
+- Fixed A–Z history sorting for Polish/locale diacritics using `Collator`.
+- Cleaned 33+ unused legacy keys across all 5 `strings.xml` files.
+- Fixed `README.md` broken image link, double-bracket badges, and license badge (`GPL v3.0`).
 
 ---
 
-## Kadro v1.5.1-beta (Hotfix)
-- **Fixed critical bug affecting all downloads (TikTok, YouTube, Instagram, Facebook):** `makeFileName()` was accidentally calling itself recursively instead of `Tt.safeFileName()`, causing a `StackOverflowError` on every download attempt.
-- Added empty-URL guard and automatic `yt-dlp` fallback if TikTok's `DownloadManager` fails to start.
-- Shows real error details on the download screen instead of generic *Size: calculating…* on failure.
-- Added built-in Crash Logger with one-tap *Report on GitHub* button.
+## 1.7.0-beta
+- Added Quick Settings tile (`PasteTile.java`), foreground service (`Work.java`), basic YouTube playlist support, runtime permission prompts, and automatic Wi-Fi engine updates.
 
 ---
 
-## Kadro v1.5-beta
+## 1.6.1-beta
+- Auto-hide keyboard on download screen, *Paste & Go*, and tab switch.
+- Shortened Trim hints across all 5 languages.
+- Removed `cookies.txt` import UI and logic.
 
-### Design & UX
-- **Removed "Compact interface"** setting (unused / redundant).
-- **Fixed bottom navigation label bug** on *Files & History* using a crisp short tab label (`Files` / `Pliki` / `Archivos` / `Fichiers` / `Dateien`) with `labelVisibilityMode="labeled"` and a full *Files & History* heading inside the page.
-- **Smart thumbnails in Files & History & Recent Downloads:** Rounded `52×52dp` real video/photo thumbnails loaded asynchronously with `LruCache` — **automatically checks file existence and falls back to the icon if the file was deleted**.
-- **Adaptive preview card:** Smoothly fits both vertical (9:16) TikToks and horizontal (16:9) YouTube/Facebook videos without excessive black letterboxing.
-- **Rich Media Info card on Download screen:** Shows **creator (`@author` / uploader)**, **duration**, and stats (**views, likes, comments, shares**) plus **estimated/exact file sizes** inside quality chips for both TikTok and `yt-dlp`.
+## 1.6-beta
+- Merged *Check for updates* and *Update `yt-dlp` engine*, added *Other versions / Rollback*, *Paste & Go*, *Copy link*, history sorting, storage breakdown, duplicate warning, haptics toggle, SponsorBlock, optional Trim, and optional Subtitles (`.srt`).
+- Removed JSON settings export/import and *Rich animations* toggle; fixed Auto-Clean chip wrapping.
 
-### New Features
-- **Live download speed (`MB/s` / `KB/s`):** Shown alongside percentage/size and ETA for both TikTok (`DownloadManager`) and `yt-dlp`.
-- **Save frame (Snapshot) in Media3 player:** One-tap camera button captures the current video frame as a `.jpg` in `Pictures/Kadro`.
-- **Short clean filenames toggle:** Option in Settings → General to save as `@author_id` without hashtags/descriptions.
-- **Recent links history (last 5):** Clock icon next to the link box opens the last 5 links with one tap (or clears them).
-- **Date filters in Files & History:** `Any time` / `Today` / `This week` chips alongside search and media-type filters.
-- **Mobile data warning for batch queue:** Asks for confirmation before queuing 2+ links when not on Wi-Fi.
-- **Settings backup & restore (JSON):** Export and import all app preferences from Settings → General.
-- **YouTube audio-only (`MP3`) default toggle:** Automatically selects `MP3` when opening a YouTube link without overriding your default format for other platforms.
+## 1.5.3-beta
+- Fixed onboarding button visibility, disappearing `nav`/`title` bars, and upgraded Facebook desktop-UA redirect/canonical/`story.php` resolution.
 
----
+## 1.5.2-beta
+- Initial Facebook `/share/` & `fb.watch` redirect resolver.
 
-## Kadro v1.4-beta
+## 1.5.1-beta
+- Fixed recursive `StackOverflowError` in `makeFileName()`, added `yt-dlp` fallback for TikTok, real error display, and Crash Logger.
 
-### New Features
-- **Multi-platform downloads (TikTok, YouTube, Instagram, Facebook):** Integrated **`youtubedl-android` (`0.18.1`)** with bundled **`yt-dlp`** and **`FFmpeg`** (`arm64-v8a`).
-  - **YouTube:** Videos & Shorts with real resolution choices (`1080p`, `720p`, `480p`, `360p` — merged with audio via FFmpeg) and `MP3` audio extraction.
-  - **Instagram & Facebook:** Public Reels, videos, and audio.
-  - **TikTok:** Powered by `yt-dlp`, with the existing fast `Tt.java` Android User-Agent parser kept as an automatic fallback (including photo slideshows!).
-- **Platform badge:** Displays a colored pill (`TikTok` / `YouTube` / `Instagram` / `Facebook`) on the download preview screen and clipboard banner.
-- **In-app engine updater:** New **"Update download engine (yt-dlp)"** button in **Settings → General** so you can update extractors without installing a new APK.
-- **Live `yt-dlp` progress & ETA:** Real-time percentage and remaining time directly from `yt-dlp` (plus Cancel support when leaving the download screen).
-- **Multi-link queue:** Works with mixed links from TikTok, YouTube, Instagram, and Facebook in a single paste.
-- **Open-source attribution:** Updated **Settings → Info** and `THIRD_PARTY_NOTICES.md` for `youtubedl-android`, `yt-dlp`, and `FFmpeg`.
+## 1.5-beta
+- Async thumbnails (`LruCache`), adaptive preview card, Rich Media Info card, quality chip sizes, live download speed, Media3 snapshot, recent links history, date filters, mobile data warning, and `yt_audio_default`.
 
----
+## 1.4-beta
+- Multi-platform downloads via `youtubedl-android` (`0.18.1`) + bundled `FFmpeg`, platform badges, engine updater, live progress & ETA, multi-link queue.
 
-## Kadro v1.3-beta
+## 1.3-beta
+- Built-in AndroidX Media3 (ExoPlayer) player, redesigned Files & History, Auto-Clean Manager, daily auto-update checks.
 
-### New Features
-- Built-in player powered by **AndroidX Media3 (ExoPlayer)** with speed (`0.5×`–`2×`), loop, and persistent mute.
-- Redesigned **Files & History** tab with Material 3 cards, search bar, and single-file **Move to Trash**.
-- Optional **Auto-Clean Manager** (`7 / 14 / 30 / 60` days, safely moves old files to Trash on Android 11+).
-- Automatic updates enabled by default (daily background check).
-- Moved MP4/MP3 selector back to the download screen and fixed the language-switch black flash using concrete `windowBackground` colors.
+## 1.2-beta
+- Fixed ETA, 9:16 preview, clipboard banner, recent downloads, multi-link queue, 5 stable languages (EN, PL, ES, FR, DE).
 
----
-
-## Kadro v1.2-beta
-- Fixed ETA calculation, vertical 9:16 preview, clipboard banner, recent downloads, multi-link queue, history stats & filters, color swatch dots, 5 stable languages (EN, PL, ES, FR, DE).
-
-## Kadro v1.1-beta
-- No-watermark TikTok best quality, backup link fallback, carousel `X / Y` progress, instant download on share, readable filenames, dark-mode-safe `#FreeApp` banner.
+## 1.1-beta
+- No-watermark TikTok best quality, fallback links, carousel progress, instant share download, dark-mode-safe `#FreeApp` banner.
