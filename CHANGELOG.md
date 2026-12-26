@@ -1,5 +1,13 @@
 # Changelog
 
+## Kadro v1.5.1-beta (Hotfix)
+- **Fixed critical bug affecting all downloads (TikTok, YouTube, Instagram, Facebook):** `makeFileName()` was accidentally calling itself recursively instead of `Tt.safeFileName()`, causing a `StackOverflowError` on every download attempt.
+- Added empty-URL guard and automatic `yt-dlp` fallback if TikTok's `DownloadManager` fails to start.
+- Shows real error details on the download screen instead of generic *Size: calculating…* on failure.
+- Added built-in Crash Logger with one-tap *Report on GitHub* button.
+
+---
+
 ## Kadro v1.5-beta
 
 ### Design & UX

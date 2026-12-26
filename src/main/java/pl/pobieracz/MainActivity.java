@@ -784,9 +784,9 @@ public class MainActivity extends AppCompatActivity {
 
   String makeFileName(String author, String desc, String id) {
     if (p.getBoolean("short_names", false)) {
-      return makeFileName(author, "", id);
+      return Tt.safeFileName(author, "", id);
     }
-    return makeFileName(author, desc, id);
+    return Tt.safeFileName(author, desc, id);
   }
 
   boolean isOnWifi() {
@@ -2068,7 +2068,7 @@ public class MainActivity extends AppCompatActivity {
       loadPreviewBitmap(thumb);
     } catch (Throwable e) {
       Log.e("Kadro", "Media preparation failed", e);
-    Throwable shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
+      Throwable shown = firstTikTokError != null && !ytdlReady ? firstTikTokError : e;
       String reason = shown.getMessage();
       if (reason == null || reason.isEmpty()) reason = shown.getClass().getSimpleName();
       if (reason.length() > 450) reason = reason.substring(0, 450);
@@ -2241,13 +2241,17 @@ public class MainActivity extends AppCompatActivity {
       } catch (Throwable e) {
         if (monitorGeneration != gen) return;
         Log.e("Kadro", "yt-dlp download failed", e);
+        String yMsg = e.getMessage();
+        if (yMsg == null || yMsg.trim().isEmpty()) yMsg = e.getClass().getSimpleName();
+        if (yMsg.length() > 140) yMsg = yMsg.substring(0, 140);
+        final String fYMsg = yMsg;
         runOnUiThread(() -> {
           Button btn = findViewById(R.id.download_start);
           btn.setText(R.string.download_retry);
           btn.setVisibility(View.VISIBLE);
           btn.setEnabled(true);
           ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.fail);
-          ((TextView) findViewById(R.id.download_remaining)).setText("");
+          ((TextView) findViewById(R.id.download_remaining)).setText(fYMsg);
         });
       } finally {
         if (processId.equals(activeYtdlProcessId)) activeYtdlProcessId = null;
@@ -2306,12 +2310,15 @@ public class MainActivity extends AppCompatActivity {
           JSONObject video = pendingMedia.getJSONObject("video");
           String primary;
           if ("best".equals(downloadQuality)) {
-            primary = video.optString("best", video.optString("playAddr"));
+            primary = video.optString("best", "");
           } else if ("low".equals(downloadQuality)) {
-            primary = video.optString("low", video.optString("playAddr"));
+            primary = video.optString("low", "");
           } else {
-            primary = video.optString("playAddr", video.optString("best"));
+            primary = video.optString("playAddr", "");
           }
+          if (primary.isEmpty()) primary = video.optString("best", "");
+          if (primary.isEmpty()) primary = video.optString("playAddr", "");
+          if (primary.isEmpty()) primary = video.optString("downloadAddr", "");
           List<String> fallbacks = new ArrayList<>();
           JSONArray fbArr = video.optJSONArray("fallbacks");
           if (fbArr != null) {
@@ -2328,12 +2335,22 @@ public class MainActivity extends AppCompatActivity {
         }
       } catch (Throwable e) {
         Log.e("Kadro", "Download start failed", e);
+        String msg = e.getMessage();
+        if (msg == null || msg.trim().isEmpty()) msg = e.getClass().getSimpleName();
+        if (msg.length() > 140) msg = msg.substring(0, 140);
+        final String fMsg = msg;
+        if (MediaLinks.isTikTok(pendingUrl) && ytdlReady && monitorGeneration == gen) {
+          Log.w("Kadro", "TikTok DownloadManager failed, trying yt-dlp fallback", e);
+          startYtdlDownload(gen);
+          return;
+        }
         runOnUiThread(() -> {
           Button btn = findViewById(R.id.download_start);
           btn.setText(R.string.download_retry);
           btn.setVisibility(View.VISIBLE);
           btn.setEnabled(true);
           ((TextView) findViewById(R.id.download_progress_text)).setText(R.string.fail);
+          ((TextView) findViewById(R.id.download_remaining)).setText(fMsg);
         });
       }
     }).start();
