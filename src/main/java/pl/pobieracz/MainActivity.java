@@ -103,7 +103,7 @@ public class MainActivity extends AppCompatActivity {
   Uri currentPlayerUri = null;
   ActivityResultLauncher<String> exportSettingsLauncher;
   ActivityResultLauncher<String[]> importSettingsLauncher;
-  static final Pattern YTDLP_SPEED_PATTERN = Pattern.compile("at\s+([0-9.]+\s*[KMG]?i?B/s)", Pattern.CASE_INSENSITIVE);
+  static final Pattern YTDLP_SPEED_PATTERN = Pattern.compile("at\\s+([0-9.]+\\s*[KMG]?i?B/s)", Pattern.CASE_INSENSITIVE);
   boolean autoStartOnReady = false;
   String lastAutoPasted = "";
   OnBackPressedCallback downloadBackCallback;
