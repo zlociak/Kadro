@@ -231,4 +231,9 @@ UI: Material Components for Android — Apache License 2.0.</string>
   <string name="version_downgrade_note">Hinweis: Android erlaubt keine Installation einer älteren Version über eine neuere. Deinstalliere zuerst die aktuelle App für ein Rollback.</string>
   <string name="version_download_apk">APK herunterladen</string>
   <string name="version_open_page">Auf GitHub öffnen</string>
+<string name="bg">Wird geladen…</string>
+<string name="bg_ok">Download fertig</string>
+<string name="bg_fail">Download fehlgeschlagen</string>
+<string name="tile">Einfügen und laden</string>
+<string name="playlist_q">%1$d Videos laden?</string>
 </resources>

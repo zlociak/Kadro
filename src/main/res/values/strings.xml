@@ -230,4 +230,9 @@ UI powered by Material Components for Android — Apache License 2.0.</string>
   <string name="version_downgrade_note">Note: Android does not allow installing an older version directly over a newer one. Uninstall the current app first if you are rolling back.</string>
   <string name="version_download_apk">Download APK</string>
   <string name="version_open_page">Open on GitHub</string>
+<string name="bg">Downloading…</string>
+<string name="bg_ok">Download finished</string>
+<string name="bg_fail">Download failed</string>
+<string name="tile">Paste &amp; download</string>
+<string name="playlist_q">Download %1$d videos?</string>
 </resources>

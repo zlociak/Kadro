@@ -230,4 +230,9 @@ Interfejs: Material Components for Android — Apache License 2.0.</string>
   <string name="version_downgrade_note">Uwaga: Android nie pozwala zainstalować starszej wersji bezpośrednio na nowszej. Przy cofaniu wersji najpierw odinstaluj obecną aplikację.</string>
   <string name="version_download_apk">Pobierz APK</string>
   <string name="version_open_page">Otwórz na GitHubie</string>
+<string name="bg">Pobieranie…</string>
+<string name="bg_ok">Pobieranie zakończone</string>
+<string name="bg_fail">Pobieranie nieudane</string>
+<string name="tile">Wklej i pobierz</string>
+<string name="playlist_q">Pobrać filmy: %1$d?</string>
 </resources>

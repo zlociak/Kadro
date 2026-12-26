@@ -393,6 +393,7 @@ public class MainActivity extends AppCompatActivity {
     }
     if (b == null) shared(getIntent());
     if (b == null) maybeShowLastCrash();
+    startExtras(b);
   }
 
   protected void onSaveInstanceState(Bundle b) {
@@ -404,6 +405,7 @@ public class MainActivity extends AppCompatActivity {
   protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
     setIntent(i);
+    pasteWanted = "pl.pobieracz.PASTE".equals(i.getAction());
     ((BottomNavigationView) findViewById(R.id.nav)).setSelectedItemId(R.id.n_home);
     show(R.id.n_home);
     shared(i);
@@ -420,7 +422,7 @@ public class MainActivity extends AppCompatActivity {
   }
 
   protected void onDestroy() {
-    cancelActiveYtdl();
+    if (isFinishing()) cancelActiveYtdl();
     releasePlayer();
     thumbPool.shutdownNow();
     super.onDestroy();
@@ -1517,6 +1519,8 @@ public class MainActivity extends AppCompatActivity {
   }
 
   void submitLink() {
+    List<String> found = MediaLinks.links(link.getText().toString());
+    if (found.size() == 1 && found.get(0).contains("youtube.com/playlist?")) { hideKeyboard(); playlist(found.get(0)); return; }
     hideKeyboard();
     String entered = link.getText() == null ? "" : link.getText().toString().trim();
     if (entered.isEmpty()) {
@@ -1543,6 +1547,63 @@ public class MainActivity extends AppCompatActivity {
     showDownloadScreen(urls.get(0));
   }
 
+  boolean pasteWanted;
+
+  @Override public void onWindowFocusChanged(boolean focus) {
+    super.onWindowFocusChanged(focus);
+    if (focus && pasteWanted && step < 0) { pasteWanted = false; pasteAndGo(); }
+  }
+
+  void startExtras(Bundle b) {
+    if (b == null) pasteWanted = "pl.pobieracz.PASTE".equals(getIntent().getAction());
+    List<String> need = new ArrayList<>();
+    if (Build.VERSION.SDK_INT <= 29) need.add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE);
+    if (Build.VERSION.SDK_INT >= 33) need.add(android.Manifest.permission.POST_NOTIFICATIONS);
+    need.removeIf(x -> checkSelfPermission(x) == android.content.pm.PackageManager.PERMISSION_GRANTED);
+    if (b == null && !need.isEmpty()) requestPermissions(need.toArray(new String[0]), 7);
+    long now = System.currentTimeMillis();
+    if (b == null && now - p.getLong("engine_at", 0) > 7L * 24 * 3600 * 1000 && isOnWifi()) {
+      new Thread(() -> {
+        try {
+          if (!waitForYtdlReady()) return;
+          YoutubeDL.getInstance().updateYoutubeDL(getApplicationContext(), YoutubeDL.UpdateChannel._STABLE);
+          p.edit().putLong("engine_at", now).apply();
+        } catch (Throwable e) { Log.w("Kadro", "engine update", e); }
+      }).start();
+    }
+  }
+
+  void playlist(String url) {
+    toast(R.string.wait);
+    new Thread(() -> {
+      try {
+        if (!waitForYtdlReady()) throw new IOException("engine");
+        YoutubeDLRequest req = new YoutubeDLRequest(url);
+        req.addOption("--flat-playlist");
+        req.addOption("--dump-single-json");
+        req.addOption("--playlist-end", "25");
+        JSONArray entries = new JSONObject(YoutubeDL.getInstance().execute(req, null, null).getOut()).getJSONArray("entries");
+        List<String> urls = new ArrayList<>();
+        for (int i = 0; i < entries.length(); i++)
+          urls.add("https://www.youtube.com/watch?v=" + entries.getJSONObject(i).getString("id"));
+        if (urls.isEmpty()) throw new IOException("empty playlist");
+        runOnUiThread(() -> {
+          if (isFinishing() || isDestroyed()) return;
+          new MaterialAlertDialogBuilder(this).setMessage(getString(R.string.playlist_q, urls.size()))
+              .setPositiveButton(R.string.queue_continue, (d, w) -> {
+                detectedQueueUrls.clear();
+                detectedQueueUrls.addAll(urls);
+                startQueueDownload(true);
+              })
+              .setNegativeButton(android.R.string.cancel, null).show();
+        });
+      } catch (Throwable e) {
+        Log.e("Kadro", "playlist", e);
+        runOnUiThread(() -> toast(R.string.fail));
+      }
+    }).start();
+  }
+
   void startQueueDownload() {
     startQueueDownload(false);
   }
@@ -1565,6 +1626,7 @@ public class MainActivity extends AppCompatActivity {
     toast(R.string.queue_started);
     vis(R.id.queue_all, false);
     status.setText(getString(R.string.queue_progress, queue.size()));
+    Work.begin(this);
     new Thread(() -> {
       int queued = 0;
       for (String u : queue) {
@@ -1618,6 +1680,7 @@ public class MainActivity extends AppCompatActivity {
           Log.e("Kadro", "Queue item failed: " + u, e);
         }
       }
+      Work.end(this, queued > 0);
       final int doneCount = queued;
       runOnUiThread(() -> {
         status.setText(getString(R.string.queue_done, doneCount, queue.size()));
@@ -2696,7 +2759,9 @@ public class MainActivity extends AppCompatActivity {
     final String ext = "mp3".equals(fmt) ? "mp3" : "mp4";
     final String processId = "kadro_" + gen;
     activeYtdlProcessId = processId;
+    Work.begin(this);
     new Thread(() -> {
+      boolean ok = false;
       try {
         String uploader = meta != null ? meta.optString("uploader", meta.optString("channel", "")) : "";
         String author = !uploader.isEmpty() ? uploader : pendingPlatform.toLowerCase(Locale.ROOT);
@@ -2706,6 +2771,7 @@ public class MainActivity extends AppCompatActivity {
         File outDir = new File(Environment.getExternalStoragePublicDirectory(dir("." + ext)), "Kadro");
         if (!outDir.exists()) outDir.mkdirs();
         YoutubeDLRequest request = buildYtdlDownloadRequest(url, fmt, qual, outDir, baseName);
+        for (int attempt = 0; ; attempt++) { try {
         YoutubeDL.getInstance().execute(request, processId, (progress, etaInSeconds, line) -> {
           if (monitorGeneration != gen) return kotlin.Unit.INSTANCE;
           final int pct = (int) Math.max(0, Math.min(100, progress));
@@ -2738,11 +2804,17 @@ public class MainActivity extends AppCompatActivity {
           });
           return kotlin.Unit.INSTANCE;
         });
+        break;
+        } catch (Exception ex) {
+          if (attempt > 0 || monitorGeneration != gen || activeYtdlProcessId == null) throw ex;
+          YoutubeDL.getInstance().updateYoutubeDL(getApplicationContext(), YoutubeDL.UpdateChannel._STABLE);
+        } }
         if (monitorGeneration != gen) return;
         File saved = findDownloadedFile(outDir, baseName, ext);
         if (saved == null) throw new IOException("Output file not found");
         long dmId = registerYtdlFile(saved, ext);
         activeDownloadId = dmId;
+        ok = true;
         runOnUiThread(() -> {
           Button startBtn = findViewById(R.id.download_start);
           startBtn.setText(R.string.download_now);
@@ -2774,6 +2846,7 @@ public class MainActivity extends AppCompatActivity {
         });
       } finally {
         if (processId.equals(activeYtdlProcessId)) activeYtdlProcessId = null;
+        Work.end(this, ok);
       }
     }).start();
   }

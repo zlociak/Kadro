@@ -1,0 +1,1 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"><shortcut android:shortcutId="paste" android:icon="@drawable/ic" android:shortcutShortLabel="@string/tile"><intent android:action="pl.pobieracz.PASTE" android:targetPackage="pl.pobieracz" android:targetClass="pl.pobieracz.MainActivity"/></shortcut></shortcuts>
