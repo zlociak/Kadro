@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.1.0-beta
+### Bug Fixes & Reliability
+- Fixed GIF generation commands in both the download flow and local History tools: the palette `split` graph is now passed through FFmpeg `-filter_complex` and mapped explicitly.
+- Fixed a queue worker hand-off race so an item added while the previous worker is draining cannot remain queued without a worker.
+- Made queue cancellation cover `yt-dlp` processes, FFmpeg conversion processes, and TikTok downloads submitted to Android `DownloadManager`. Process cancellation retries briefly to cover the process-start race; TikTok queue items now remain active until their downloads actually finish.
+- Queue jobs now preserve the selected MP4/MP3/GIF/Ringtone output mode. Failed or cancelled yt-dlp/FFmpeg jobs remove their partial download and incomplete GIF files instead of leaving cache or public-folder debris.
+- Fixed queue output modes: GIF jobs now download a capped MP4 segment and run the same palette-based FFmpeg conversion as single downloads; Ringtone jobs use `Ringtones/Kadro` for both yt-dlp and TikTok paths.
+- Facebook queue downloads now try the resolver's candidate URLs instead of only the original URL. The resolver handles relative `/login/?next=` targets, supports either common `og:url` / canonical attribute order, and caps HTML parsing to avoid unbounded reads.
+- Fixed Media3 A–B loop scheduling so it follows actual playback state, restarts when playback resumes, and does not keep seeking while paused. Closing the player also hides its overlay cleanly.
+- Trim validation now rejects an end time beyond a known media duration, and the live cut preview refuses invalid trim values instead of silently coercing them.
+- Added collision-resistant names for locally generated MP3/GIF/ringtone files and main queue/download outputs. Partial temporary copies are deleted when URI copying fails.
+- Bounded TikTok page and preview-image reads; preview images use connection/read timeouts and sampled decoding to limit memory use. Local FFmpeg tools check their own readiness flag even when yt-dlp initialization fails.
+- Added Android 15 `dataSync` foreground-service timeout handling so the service leaves the foreground and stops when the system enforces its time limit.
+
+### Compatibility Note
+- The app still writes `yt-dlp` and local FFmpeg outputs directly under public folders using `Environment.getExternalStoragePublicDirectory()` and `File`. With `targetSdk 35`, this is not a complete scoped-storage implementation for Android 11–15. A proper `MediaStore` migration must also update the existing DownloadManager-backed history and auto-clean flows; this release makes directory failures explicit but does not claim to solve that broader migration.
+
+### Maintenance
+- Removed the stale root-level duplicate `MainActivity.java`.
+- Preserved the TikTok parser (`Tt.java`), Android User-Agent handling, `youtubedl-android:0.18.1` interop, release `code=...` note, signing keystore, and GPL license.
+
 ## 2.0.0-beta (Kadro 2.0)
 ### Major New Features
 - **4 Output Modes on Download Screen:** **MP4 Video**, **MP3 Audio** (with `320 / 192 / 128 kbps` bitrate selector), **GIF** (bundled FFmpeg `palettegen`/`paletteuse`, 480px, 12fps, max 20s, saved to `Pictures/Kadro`), and **Ringtone** (trimmed MP3 saved straight to `Ringtones/Kadro`).
@@ -46,7 +67,7 @@
 - Fixed onboarding button visibility, disappearing `nav`/`title` bars, and upgraded Facebook desktop-UA redirect/canonical/`story.php` resolution.
 
 ## 1.5.2-beta
-- Initial Facebook `/share/` & `fb.watch` redirect resolver.
+- Fixed initial Facebook `/share/` & `fb.watch` redirect resolver.
 
 ## 1.5.1-beta
 - Fixed recursive `StackOverflowError` in `makeFileName()`, added `yt-dlp` fallback for TikTok, real error display, and Crash Logger.

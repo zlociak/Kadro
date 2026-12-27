@@ -82,6 +82,15 @@ public class Work extends Service {
     return START_NOT_STICKY;
   }
 
+  @Override public void onTimeout(int startId, int fgsType) {
+    // Android 15 enforces a six-hour daily limit for dataSync foreground services.
+    // The downloads are owned by the activity/yt-dlp worker, so stop only this
+    // notification service and let the existing work finish or report its own state.
+    stopForeground(STOP_FOREGROUND_REMOVE);
+    stopSelf(startId);
+    super.onTimeout(startId, fgsType);
+  }
+
   @Override public void onDestroy() {
     self = null;
     super.onDestroy();

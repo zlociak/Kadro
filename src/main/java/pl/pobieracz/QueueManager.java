@@ -20,6 +20,8 @@ class QueueManager {
     volatile long eta = -1;
     volatile String error = "";
     volatile String processId = null;
+    final CopyOnWriteArrayList<Long> downloadIds = new CopyOnWriteArrayList<>();
+    volatile java.lang.Process localProcess = null;
     volatile boolean cancelled = false;
 
     Item(int id, String url, String title) {
@@ -39,7 +41,7 @@ class QueueManager {
   private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
 
   interface CancelCallback {
-    void cancelProcess(String processId);
+    void cancel(String processId, List<Long> downloadIds);
   }
 
   private final CancelCallback cancelCallback;
@@ -60,11 +62,63 @@ class QueueManager {
     for (Listener l : listeners) l.onQueueChanged();
   }
 
-  Item add(String url, String title) {
+  synchronized Item add(String url, String title) {
     Item it = new Item(nextId.getAndIncrement(), url, title);
     items.add(it);
     notifyChanged();
     return it;
+  }
+
+  /**
+   * Claims the next queued item atomically with cancelItem/cancelAll.
+   * Returns null when no runnable item remains.
+   */
+  synchronized Item claimNextQueued() {
+    for (Item it : items) {
+      if (it.state == State.QUEUED && !it.cancelled) {
+        it.state = State.RUNNING;
+        it.progress = -1;
+        return it;
+      }
+    }
+    return null;
+  }
+
+  synchronized boolean hasQueuedItems() {
+    for (Item it : items) {
+      if (it.state == State.QUEUED && !it.cancelled) return true;
+    }
+    return false;
+  }
+
+  synchronized boolean attachProcessId(Item item, String processId) {
+    if (item == null || item.cancelled || item.state != State.RUNNING) return false;
+    item.processId = processId;
+    return true;
+  }
+
+  synchronized boolean attachDownloadId(Item item, long downloadId) {
+    if (item == null || item.cancelled || item.state != State.RUNNING || downloadId < 0) return false;
+    item.downloadIds.add(downloadId);
+    return true;
+  }
+
+  synchronized boolean attachLocalProcess(Item item, java.lang.Process process) {
+    if (item == null || item.cancelled || item.state != State.RUNNING || process == null) return false;
+    item.localProcess = process;
+    return true;
+  }
+
+  synchronized void detachLocalProcess(Item item, java.lang.Process process) {
+    if (item != null && item.localProcess == process) item.localProcess = null;
+  }
+
+  private void destroyLocalProcess(Item item) {
+    java.lang.Process process = item.localProcess;
+    item.localProcess = null;
+    if (process != null) {
+      try { process.destroyForcibly(); } catch (Throwable ignored) {}
+    }
   }
 
   List<Item> snapshot() {
@@ -106,43 +160,53 @@ class QueueManager {
     return out;
   }
 
-  void cancelItem(int id) {
+  synchronized void cancelItem(int id) {
     for (Item it : items) {
       if (it.id == id && (it.state == State.QUEUED || it.state == State.RUNNING)) {
         it.cancelled = true;
         it.state = State.CANCELLED;
+        destroyLocalProcess(it);
         it.speed = "";
         it.eta = -1;
         String pid = it.processId;
         it.processId = null;
-        if (pid != null && cancelCallback != null) cancelCallback.cancelProcess(pid);
+        List<Long> downloads = new ArrayList<>(it.downloadIds);
+        it.downloadIds.clear();
+        if ((pid != null || !downloads.isEmpty()) && cancelCallback != null) {
+          cancelCallback.cancel(pid, downloads);
+        }
         notifyChanged();
         return;
       }
     }
   }
 
-  void cancelAll() {
+  synchronized void cancelAll() {
     for (Item it : items) {
       if (it.state == State.QUEUED || it.state == State.RUNNING) {
         it.cancelled = true;
         it.state = State.CANCELLED;
+        destroyLocalProcess(it);
         it.speed = "";
         it.eta = -1;
         String pid = it.processId;
         it.processId = null;
-        if (pid != null && cancelCallback != null) cancelCallback.cancelProcess(pid);
+        List<Long> downloads = new ArrayList<>(it.downloadIds);
+        it.downloadIds.clear();
+        if ((pid != null || !downloads.isEmpty()) && cancelCallback != null) {
+          cancelCallback.cancel(pid, downloads);
+        }
       }
     }
     notifyChanged();
   }
 
-  void clearFinished() {
+  synchronized void clearFinished() {
     items.removeIf(it -> it.state == State.DONE || it.state == State.FAILED || it.state == State.CANCELLED);
     notifyChanged();
   }
 
-  void clearFailed() {
+  synchronized void clearFailed() {
     items.removeIf(it -> it.state == State.FAILED);
     notifyChanged();
   }

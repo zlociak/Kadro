@@ -38,6 +38,9 @@ class FacebookResolver {
         Uri u = Uri.parse(cur);
         String next = u.getQueryParameter("next");
         if (next == null || next.isEmpty()) break;
+        if (!next.startsWith("http://") && !next.startsWith("https://")) {
+          next = new URL(new URL(cur), next).toString();
+        }
         cur = cleanFacebookUrl(next);
       } catch (Exception ignored) {
         break;
@@ -50,7 +53,9 @@ class FacebookResolver {
     if (html == null || html.isEmpty()) return null;
     String[] patterns = {
       "<meta[^>]+property=[\"']og:url[\"'][^>]+content=[\"']([^\"']+)[\"']",
-      "<link[^>]+rel=[\"']canonical[\"'][^>]+href=[\"']([^\"']+)[\"']"
+      "<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:url[\"']",
+      "<link[^>]+rel=[\"']canonical[\"'][^>]+href=[\"']([^\"']+)[\"']",
+      "<link[^>]+href=[\"']([^\"']+)[\"'][^>]+rel=[\"']canonical[\"']"
     };
     for (String pat : patterns) {
       Matcher m = Pattern.compile(pat, Pattern.CASE_INSENSITIVE).matcher(html);
@@ -117,15 +122,15 @@ class FacebookResolver {
           continue;
         }
         if (code >= 200 && code < 300) {
-          BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
           StringBuilder sb = new StringBuilder();
-          String line;
-          int read = 0;
-          while ((line = br.readLine()) != null && read < 120000) {
-            sb.append(line).append('\n');
-            read += line.length();
+          try (BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+            char[] chunk = new char[4096];
+            int read;
+            while (sb.length() < 120000 && (read = br.read(chunk, 0,
+                Math.min(chunk.length, 120000 - sb.length()))) != -1) {
+              sb.append(chunk, 0, read);
+            }
           }
-          br.close();
           htmlCanonical = extractFacebookCanonicalFromHtml(sb.toString());
         }
         break;

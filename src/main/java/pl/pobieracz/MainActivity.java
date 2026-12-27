@@ -126,6 +126,7 @@ public class MainActivity extends AppCompatActivity {
 
   // Queue manager
   QueueManager queueManager;
+  QueueManager.Listener queueListener;
   volatile boolean queueRunning = false;
 
   // Player (AndroidX Media3)
@@ -142,11 +143,11 @@ public class MainActivity extends AppCompatActivity {
   final Handler abHandler = new Handler(Looper.getMainLooper());
   final Runnable abLoopRunnable = new Runnable() {
     @Override public void run() {
-      if (exoPlayer != null && abStartMs >= 0 && abEndMs > abStartMs) {
+      if (exoPlayer != null && exoPlayer.isPlaying() && abStartMs >= 0 && abEndMs > abStartMs) {
         if (exoPlayer.getCurrentPosition() >= abEndMs) {
           exoPlayer.seekTo(abStartMs);
         }
-        abHandler.postDelayed(this, 120);
+        if (exoPlayer.isPlaying()) abHandler.postDelayed(this, 120);
       }
     }
   };
@@ -188,12 +189,20 @@ public class MainActivity extends AppCompatActivity {
     setupSettingsTabs();
     CookieHandler.setDefault(cookies);
 
-    queueManager = new QueueManager(pid -> {
+    queueManager = new QueueManager((pid, downloadIds) -> {
       new Thread(() -> {
-        try { YoutubeDL.getInstance().destroyProcessById(pid); } catch (Throwable ignored) {}
-      }).start();
+        DownloadManager dm = getSystemService(DownloadManager.class);
+        for (Long id : downloadIds) {
+          if (id == null || id < 0) continue;
+          try { dm.remove(id); } catch (Throwable ignored) {}
+        }
+        if (pid != null) destroyYtdlProcessWithRetry(pid);
+      }, "Kadro-queue-cancel").start();
     });
-    queueManager.addListener(() -> runOnUiThread(this::renderQueuePanel));
+    queueListener = () -> runOnUiThread(() -> {
+      if (isAlive()) renderQueuePanel();
+    });
+    queueManager.addListener(queueListener);
 
     initYtdlEngine();
 
@@ -750,22 +759,33 @@ public class MainActivity extends AppCompatActivity {
 
   @Override protected void onStop() {
     super.onStop();
-    releasePlayer();
+    if (playerView != null && findViewById(R.id.player_overlay).getVisibility() == View.VISIBLE) {
+      closePlayer();
+    } else {
+      releasePlayer();
+    }
   }
 
   @Override protected void onDestroy() {
     abHandler.removeCallbacks(abLoopRunnable);
-    if (isFinishing()) {
-      cancelActiveYtdl();
+    monitorGeneration++;
+    cancelActiveYtdl();
+    if (queueManager != null) {
+      if (queueListener != null) queueManager.removeListener(queueListener);
       queueManager.cancelAll();
     }
     releasePlayer();
     thumbPool.shutdownNow();
+    thumbCache.evictAll();
     super.onDestroy();
   }
 
   @Override protected void onResume() {
     super.onResume();
+    if (exoPlayer != null && exoPlayer.isPlaying() && abStartMs >= 0 && abEndMs > abStartMs) {
+      abHandler.removeCallbacks(abLoopRunnable);
+      abHandler.postDelayed(abLoopRunnable, 120);
+    }
     if (step < 0 && findViewById(R.id.download_screen).getVisibility() != View.VISIBLE
         && findViewById(R.id.player_overlay).getVisibility() != View.VISIBLE) {
       ensureChromeVisible();
@@ -913,6 +933,14 @@ public class MainActivity extends AppCompatActivity {
     updateAbButtons();
     try {
       exoPlayer = new ExoPlayer.Builder(this).build();
+      exoPlayer.addListener(new Player.Listener() {
+        @Override public void onIsPlayingChanged(boolean isPlaying) {
+          abHandler.removeCallbacks(abLoopRunnable);
+          if (isPlaying && abStartMs >= 0 && abEndMs > abStartMs) {
+            abHandler.postDelayed(abLoopRunnable, 120);
+          }
+        }
+      });
       exoPlayer.setRepeatMode(playerRepeat ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
       exoPlayer.setPlaybackSpeed(playbackSpeeds[speedIndex]);
       exoPlayer.setVolume(playerMuted ? 0f : 1f);
@@ -921,9 +949,6 @@ public class MainActivity extends AppCompatActivity {
       exoPlayer.prepare();
       if (abStartMs > 0) exoPlayer.seekTo(abStartMs);
       exoPlayer.play();
-      if (abStartMs >= 0 && abEndMs > abStartMs) {
-        abHandler.postDelayed(abLoopRunnable, 150);
-      }
       updatePlayerControlLabels();
     } catch (Exception e) {
       Log.e("Kadro", "ExoPlayer failed", e);
@@ -945,6 +970,7 @@ public class MainActivity extends AppCompatActivity {
     abStartMs = Math.max(0L, exoPlayer.getCurrentPosition());
     if (abEndMs >= 0 && abEndMs <= abStartMs) abEndMs = -1;
     abHandler.removeCallbacks(abLoopRunnable);
+    if (exoPlayer.isPlaying() && abEndMs > abStartMs) abHandler.postDelayed(abLoopRunnable, 120);
     updateAbButtons();
     Toast.makeText(this, getString(R.string.player_ab_set_a,
         TimeUtils.formatSeconds((int) (abStartMs / 1000L))), Toast.LENGTH_SHORT).show();
@@ -960,7 +986,7 @@ public class MainActivity extends AppCompatActivity {
     }
     abEndMs = pos;
     abHandler.removeCallbacks(abLoopRunnable);
-    abHandler.postDelayed(abLoopRunnable, 120);
+    if (exoPlayer.isPlaying()) abHandler.postDelayed(abLoopRunnable, 120);
     updateAbButtons();
     Toast.makeText(this, getString(R.string.player_ab_set_b,
         TimeUtils.formatSeconds((int) (abEndMs / 1000L))), Toast.LENGTH_SHORT).show();
@@ -1075,8 +1101,23 @@ public class MainActivity extends AppCompatActivity {
     return null;
   }
 
+  boolean waitForFfmpegReady() {
+    long deadline = SystemClock.elapsedRealtime() + 15000L;
+    while (!ytdlInitDone && SystemClock.elapsedRealtime() < deadline) {
+      try { Thread.sleep(200); } catch (InterruptedException ignored) {
+        Thread.currentThread().interrupt();
+        return false;
+      }
+    }
+    return ytdlInitDone && ffmpegReady;
+  }
+
   String runLocalFfmpeg(List<String> args) throws Exception {
-    if (!waitForYtdlReady() || !ffmpegReady) {
+    return runLocalFfmpeg(args, null);
+  }
+
+  String runLocalFfmpeg(List<String> args, QueueManager.Item queueItem) throws Exception {
+    if (!waitForFfmpegReady()) {
       throw new IOException("FFmpeg unavailable");
     }
     File bin = new File(getApplicationInfo().nativeLibraryDir, "libffmpeg.so");
@@ -1094,28 +1135,132 @@ public class MainActivity extends AppCompatActivity {
           libDir.getAbsolutePath() + (prev != null && !prev.isEmpty() ? (":" + prev) : ""));
     }
     java.lang.Process proc = pb.start();
-    StringBuilder out = new StringBuilder();
-    try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-      String line;
-      while ((line = br.readLine()) != null) {
-        if (out.length() < 4000) out.append(line).append('\n');
+    boolean attached = false;
+    try {
+      if (queueItem != null) {
+        if (!queueManager.attachLocalProcess(queueItem, proc)) {
+          proc.destroyForcibly();
+          throw new IOException("Queue item cancelled");
+        }
+        attached = true;
       }
+      StringBuilder out = new StringBuilder();
+      try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+        String line;
+        while ((line = br.readLine()) != null) {
+          if (out.length() < 4000) out.append(line).append('\n');
+        }
+      }
+      int exit = proc.waitFor();
+      if (exit != 0) {
+        throw new IOException("FFmpeg exit " + exit + ": " + out.toString().trim());
+      }
+      return out.toString();
+    } finally {
+      if (attached) queueManager.detachLocalProcess(queueItem, proc);
     }
-    int exit = proc.waitFor();
-    if (exit != 0) {
-      throw new IOException("FFmpeg exit " + exit + ": " + out.toString().trim());
+  }
+
+  void destroyYtdlProcessWithRetry(String processId) {
+    new Thread(() -> {
+      for (int attempt = 0; attempt < 10; attempt++) {
+        try { YoutubeDL.getInstance().destroyProcessById(processId); } catch (Throwable ignored) {}
+        if (attempt < 9) {
+          try { Thread.sleep(200L); } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+          }
+        }
+      }
+    }, "Kadro-ytdlp-cancel").start();
+  }
+
+  boolean attachQueueDownload(QueueManager.Item item, long downloadId) {
+    if (downloadId < 0) return false;
+    if (queueManager.attachDownloadId(item, downloadId)) return true;
+    try { getSystemService(DownloadManager.class).remove(downloadId); } catch (Throwable ignored) {}
+    return false;
+  }
+
+  boolean waitForQueueDownloads(QueueManager.Item item) throws InterruptedException {
+    List<Long> ids = new ArrayList<>(item.downloadIds);
+    if (ids.isEmpty()) return false;
+    DownloadManager dm = getSystemService(DownloadManager.class);
+    long lastSampleAt = SystemClock.elapsedRealtime();
+    long lastDownloaded = 0L;
+    long lastNotifyAt = 0L;
+    while (!item.cancelled) {
+      long downloaded = 0L;
+      long total = 0L;
+      boolean unknownTotal = false;
+      int completed = 0;
+      int failed = 0;
+      for (Long id : ids) {
+        if (id == null || id < 0) {
+          failed++;
+          continue;
+        }
+        try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+          if (c == null || !c.moveToFirst()) {
+            failed++;
+            continue;
+          }
+          int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+          long bytes = Math.max(0L, c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)));
+          long expected = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+          downloaded += bytes;
+          if (expected > 0) total += expected;
+          else unknownTotal = true;
+          if (status == DownloadManager.STATUS_SUCCESSFUL) completed++;
+          else if (status == DownloadManager.STATUS_FAILED) failed++;
+        } catch (Exception queryError) {
+          failed++;
+        }
+      }
+
+      int finished = completed + failed;
+      if (finished >= ids.size()) {
+        item.progress = failed == 0 ? 100 : (!unknownTotal && total > 0
+            ? (int) Math.min(99L, downloaded * 100L / total) : (completed * 100) / ids.size());
+        item.speed = "";
+        item.eta = -1L;
+        if (failed > 0) item.error = "Download failed";
+        queueManager.notifyChanged();
+        return failed == 0 && completed == ids.size();
+      }
+
+      item.progress = !unknownTotal && total > 0
+          ? (int) Math.max(0L, Math.min(99L, downloaded * 100L / total))
+          : (completed * 100) / ids.size();
+      long now = SystemClock.elapsedRealtime();
+      long elapsed = now - lastSampleAt;
+      long delta = downloaded - lastDownloaded;
+      if (elapsed >= 700L) {
+        if (delta > 0) {
+          long bytesPerSecond = delta * 1000L / elapsed;
+          item.speed = Formatter.formatShortFileSize(this, bytesPerSecond) + "/s";
+          item.eta = !unknownTotal && total > downloaded && bytesPerSecond > 0
+              ? (total - downloaded) / bytesPerSecond : -1L;
+        } else {
+          item.speed = "";
+          item.eta = -1L;
+        }
+        lastSampleAt = now;
+        lastDownloaded = downloaded;
+      }
+      if (now - lastNotifyAt >= 700L) {
+        queueManager.notifyChanged();
+        lastNotifyAt = now;
+      }
+      Thread.sleep(350L);
     }
-    return out.toString();
+    return false;
   }
 
   void cancelActiveYtdl() {
     String proc = activeYtdlProcessId;
     activeYtdlProcessId = null;
-    if (proc != null) {
-      new Thread(() -> {
-        try { YoutubeDL.getInstance().destroyProcessById(proc); } catch (Throwable ignored) {}
-      }).start();
-    }
+    if (proc != null) destroyYtdlProcessWithRetry(proc);
   }
 
   void cancelActiveDownload() {
@@ -1393,9 +1538,8 @@ public class MainActivity extends AppCompatActivity {
     int trimEnd = -1;
     boolean subs = false;
     boolean embedMeta = p.getBoolean("embed_meta_default", true);
-    String mode = forQueue
-        ? (DownloadOptions.MODE_MP3.equals(downloadMode) ? DownloadOptions.MODE_MP3 : DownloadOptions.MODE_MP4)
-        : downloadMode;
+    // The selected output mode is a persisted user preference and applies to queued items too.
+    String mode = downloadMode;
     if (!forQueue) {
       TextView tsStart = findViewById(R.id.download_trim_start);
       TextView tsEnd = findViewById(R.id.download_trim_end);
@@ -1442,36 +1586,40 @@ public class MainActivity extends AppCompatActivity {
       return;
     }
     DownloadOptions opts = captureCurrentOptions(true);
-    for (int i = 0; i < urls.size(); i++) {
-      String u = MediaLinks.cleanUrl(urls.get(i));
-      recordRecentLink(u);
-      String t = (titles != null && i < titles.size()) ? titles.get(i) : u;
-      queueManager.add(u, t);
+    synchronized (this) {
+      for (int i = 0; i < urls.size(); i++) {
+        String u = MediaLinks.cleanUrl(urls.get(i));
+        if (u.isEmpty()) continue;
+        recordRecentLink(u);
+        String t = (titles != null && i < titles.size()) ? titles.get(i) : u;
+        queueManager.add(u, t);
+      }
+      vis(R.id.queue_all, false);
+      toast(R.string.queue_started);
+      startQueueWorkerIfNeeded(opts);
     }
-    vis(R.id.queue_all, false);
-    toast(R.string.queue_started);
-    startQueueWorkerIfNeeded(opts);
   }
 
   synchronized void startQueueWorkerIfNeeded(DownloadOptions opts) {
-    if (queueRunning) return;
+    if (queueRunning || !queueManager.hasQueuedItems()) return;
     queueRunning = true;
     Work.begin(this, getString(R.string.bg));
     new Thread(() -> {
       int okCount = 0;
+      boolean queueDrained = false;
       try {
         while (true) {
-          QueueManager.Item next = null;
-          for (QueueManager.Item it : queueManager.snapshot()) {
-            if (it.state == QueueManager.State.QUEUED) {
-              next = it;
+          QueueManager.Item next;
+          synchronized (MainActivity.this) {
+            next = queueManager.claimNextQueued();
+            if (next == null) {
+              // This transition is atomic with enqueueUrlsWithTitles().
+              // A newly added item will either be seen here or start a new worker.
+              queueRunning = false;
+              queueDrained = true;
               break;
             }
           }
-          if (next == null) break;
-          if (next.cancelled) continue;
-          next.state = QueueManager.State.RUNNING;
-          next.progress = -1;
           queueManager.notifyChanged();
           boolean success = processQueueItem(next, opts);
           if (next.cancelled) {
@@ -1490,7 +1638,14 @@ public class MainActivity extends AppCompatActivity {
           queueManager.notifyChanged();
         }
       } finally {
-        queueRunning = false;
+        if (!queueDrained) {
+          boolean restart;
+          synchronized (MainActivity.this) {
+            queueRunning = false;
+            restart = queueManager.hasQueuedItems();
+          }
+          if (restart) startQueueWorkerIfNeeded(opts);
+        }
         Work.end(this, okCount > 0);
         final int finalOk = okCount;
         runOnUiThread(() -> {
@@ -1501,12 +1656,17 @@ public class MainActivity extends AppCompatActivity {
           renderQueuePanel();
         });
       }
-    }).start();
+    }, "Kadro-queue-worker").start();
   }
 
   boolean processQueueItem(QueueManager.Item item, DownloadOptions opts) {
     String u = item.url;
+    File queueWorkDir = null;
+    File queueGifOutput = null;
+    String queueBaseName = null;
+    boolean keepQueueOutput = false;
     try {
+      if (item.cancelled) return false;
       if (MediaLinks.isTikTok(u)) {
         try {
           JSONObject tt = fetchItem(u);
@@ -1516,55 +1676,105 @@ public class MainActivity extends AppCompatActivity {
           queueManager.notifyChanged();
           String baseName = TimeUtils.makeFileName(opts.fileTemplate, author, desc, tt.optString("id", "video"));
           if (item.cancelled) return false;
+          if (DownloadOptions.MODE_GIF.equals(opts.mode)) {
+            throw new IOException("GIF queue uses the yt-dlp/FFmpeg conversion path");
+          }
           if (opts.isAudioOutput()) {
             long id = save(tt.getJSONObject("music").getString("playUrl"), baseName + ".mp3", u, opts);
-            return id >= 0;
+            return attachQueueDownload(item, id) && waitForQueueDownloads(item);
           } else if (tt.has("imagePost")) {
             JSONArray a = tt.getJSONObject("imagePost").getJSONArray("images");
+            boolean queuedAny = false;
             for (int i = 0; i < a.length(); i++) {
               if (item.cancelled) return false;
               String imgUrl = a.getJSONObject(i).getJSONObject("imageURL").getJSONArray("urlList").getString(0);
-              save(imgUrl, baseName + "_" + (i + 1) + ".jpg", u, opts);
+              long id = save(imgUrl, baseName + "_" + (i + 1) + ".jpg", u, opts);
+              if (id >= 0) {
+                if (!attachQueueDownload(item, id)) return false;
+                queuedAny = true;
+              }
             }
-            return a.length() > 0;
+            return queuedAny && waitForQueueDownloads(item);
           } else {
             JSONObject video = tt.getJSONObject("video");
             String vUrl = "best".equals(opts.quality) ? video.optString("best", video.optString("playAddr"))
                 : "low".equals(opts.quality) ? video.optString("low", video.optString("playAddr"))
                 : video.optString("playAddr", video.optString("best"));
             long id = save(vUrl, baseName + ".mp4", u, opts);
-            return id >= 0;
+            return attachQueueDownload(item, id) && waitForQueueDownloads(item);
           }
         } catch (Exception ttErr) {
           Log.w("Kadro", "TikTok parser fallback to yt-dlp for queue item", ttErr);
         }
       }
+      if (item.cancelled) return false;
       if (!waitForYtdlReady()) {
         item.error = "yt-dlp unavailable";
         return false;
       }
+      if (item.cancelled) return false;
+      List<String> candidates = MediaLinks.PLATFORM_FACEBOOK.equals(item.platform)
+          ? FacebookResolver.candidateUrls(u) : Collections.singletonList(u);
+      VideoInfo vi = null;
       String targetUrl = u;
-      if (MediaLinks.PLATFORM_FACEBOOK.equals(item.platform)) {
-        List<String> cands = FacebookResolver.candidateUrls(u);
-        if (!cands.isEmpty()) targetUrl = cands.get(0);
+      Exception lastInfoError = null;
+      for (String candidate : candidates) {
+        if (item.cancelled) return false;
+        try {
+          YoutubeDLRequest infoReq = new YoutubeDLRequest(candidate);
+          infoReq.addOption("--no-playlist");
+          applyYtdlPlatformOptions(infoReq, candidate);
+          vi = YoutubeDL.getInstance().getInfo(infoReq);
+          targetUrl = candidate;
+          break;
+        } catch (Exception infoError) {
+          lastInfoError = infoError;
+          Log.w("Kadro", "Queue metadata candidate failed: " + candidate, infoError);
+        }
       }
-      YoutubeDLRequest infoReq = new YoutubeDLRequest(targetUrl);
-      infoReq.addOption("--no-playlist");
-      applyYtdlPlatformOptions(infoReq, targetUrl);
-      VideoInfo vi = YoutubeDL.getInstance().getInfo(infoReq);
+      if (vi == null) {
+        if (lastInfoError != null) throw lastInfoError;
+        throw new IOException("No media metadata returned");
+      }
       if (item.cancelled) return false;
       String title = vi.getTitle() != null ? vi.getTitle() : "";
       if (!title.isEmpty()) item.title = title;
+      boolean isGif = DownloadOptions.MODE_GIF.equals(opts.mode);
+      boolean isRingtone = DownloadOptions.MODE_RINGTONE.equals(opts.mode);
       String ext = opts.outputExt();
+      String downloadExt = isGif ? "mp4" : ext;
       String baseName = TimeUtils.makeFileName(
           opts.fileTemplate,
           vi.getUploader() != null ? vi.getUploader() : item.platform.toLowerCase(Locale.ROOT),
           title,
           vi.getId() != null ? vi.getId() : "media");
-      File outDir = getOutputDir("." + ext, opts.galleryFolders, false);
+      File outDir = isGif
+          ? new File(getCacheDir(), "queue_gif_work")
+          : getOutputDir("." + downloadExt, opts.galleryFolders, isRingtone);
+      if (!outDir.isDirectory() && !outDir.mkdirs()) throw new IOException("Cannot create output directory");
+      baseName = uniqueLocalFileBaseName(outDir, baseName, downloadExt);
+      queueWorkDir = outDir;
+      queueBaseName = baseName;
+      File gifDir = null;
+      if (isGif) {
+        gifDir = getOutputDir(".gif", true, false);
+        baseName = uniqueLocalFileBaseName(gifDir, baseName, "gif");
+      }
+      DownloadOptions execOpts = opts;
+      if (isGif) {
+        int start = Math.max(0, opts.trimStartSec);
+        int end = opts.trimEndSec;
+        if (end < 0 || end - start > MAX_GIF_SECONDS) end = start + MAX_GIF_SECONDS;
+        execOpts = new DownloadOptions(opts.mode, "low", opts.mp3Bitrate, start, end,
+            false, opts.subLang, opts.sponsorBlock, false, opts.fileTemplate, opts.galleryFolders);
+      }
       String pid = "q_" + item.id + "_" + System.nanoTime();
-      item.processId = pid;
-      YoutubeDLRequest dlReq = buildYtdlDownloadRequest(targetUrl, opts, outDir, baseName);
+      if (!queueManager.attachProcessId(item, pid)) return false;
+      YoutubeDLRequest dlReq = buildYtdlDownloadRequest(targetUrl, execOpts, outDir, baseName);
+      if (item.cancelled) {
+        item.processId = null;
+        return false;
+      }
       YoutubeDL.getInstance().execute(dlReq, pid, (progress, etaInSeconds, line) -> {
         if (item.cancelled) return kotlin.Unit.INSTANCE;
         item.progress = (int) Math.max(0, Math.min(100, progress));
@@ -1578,19 +1788,70 @@ public class MainActivity extends AppCompatActivity {
       });
       item.processId = null;
       if (item.cancelled) return false;
-      File saved = findDownloadedFile(outDir, baseName, ext);
+      File saved = findDownloadedFile(outDir, baseName, downloadExt);
       if (saved == null) throw new IOException("Output file not found");
+      if (isGif) {
+        item.progress = -1;
+        item.speed = "";
+        item.eta = -1L;
+        queueManager.notifyChanged();
+        File gifOut = new File(gifDir, baseName + ".gif");
+        queueGifOutput = gifOut;
+        List<String> ffArgs = Arrays.asList(
+            "-i", saved.getAbsolutePath(),
+            "-t", String.valueOf(MAX_GIF_SECONDS),
+            "-filter_complex", "[0:v]fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse[v]",
+            "-map", "[v]", "-an",
+            gifOut.getAbsolutePath());
+        try {
+          runLocalFfmpeg(ffArgs, item);
+        } catch (Throwable ffError) {
+          if (item.cancelled) {
+            gifOut.delete();
+            saved.delete();
+            return false;
+          }
+          throw ffError;
+        }
+        if (item.cancelled) {
+          gifOut.delete();
+          saved.delete();
+          return false;
+        }
+        saved.delete();
+        saved = gifOut;
+      }
+      if (item.cancelled) {
+        saved.delete();
+        return false;
+      }
       registerYtdlFile(saved, ext, u, true);
+      keepQueueOutput = true;
       return true;
     } catch (Throwable e) {
       item.processId = null;
-      if (item.cancelled) return false;
-      String msg = e.getMessage();
-      if (msg == null || msg.trim().isEmpty()) msg = e.getClass().getSimpleName();
-      if (msg.length() > 90) msg = msg.substring(0, 90);
-      item.error = msg;
-      Log.e("Kadro", "Queue item failed: " + u, e);
+      if (!item.cancelled) {
+        String msg = e.getMessage();
+        if (msg == null || msg.trim().isEmpty()) msg = e.getClass().getSimpleName();
+        if (msg.length() > 90) msg = msg.substring(0, 90);
+        item.error = msg;
+        Log.e("Kadro", "Queue item failed: " + u, e);
+      }
       return false;
+    } finally {
+      // Never leave partial downloads or half-written GIFs behind after a failure/cancel.
+      if (!keepQueueOutput) {
+        if (queueGifOutput != null) queueGifOutput.delete();
+        if (queueWorkDir != null && queueBaseName != null) {
+          File[] leftovers = queueWorkDir.listFiles();
+          if (leftovers != null) {
+            String prefix = queueBaseName + ".";
+            for (File leftover : leftovers) {
+              if (leftover.getName().startsWith(prefix)) leftover.delete();
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1808,6 +2069,15 @@ public class MainActivity extends AppCompatActivity {
     }
     String sRaw = ((TextView) findViewById(R.id.download_trim_start)).getText().toString().trim();
     String eRaw = ((TextView) findViewById(R.id.download_trim_end)).getText().toString().trim();
+    String trimErr = TimeUtils.validateTrim(sRaw, eRaw, pendingDurationSec);
+    if (trimErr != null) {
+      int msgRes = "invalid_start".equals(trimErr) ? R.string.trim_err_start
+          : "invalid_end".equals(trimErr) ? R.string.trim_err_end
+          : "order".equals(trimErr) ? R.string.trim_err_order
+          : R.string.trim_err_exceeds;
+      toast(msgRes);
+      return;
+    }
     long sMs = sRaw.isEmpty() ? 0L : Math.max(0L, TimeUtils.parseSeconds(sRaw) * 1000L);
     long eMs = eRaw.isEmpty() ? -1L : Math.max(-1L, TimeUtils.parseSeconds(eRaw) * 1000L);
     String title = ((TextView) findViewById(R.id.download_name)).getText().toString();
@@ -2179,16 +2449,57 @@ public class MainActivity extends AppCompatActivity {
 
   void loadPreviewBitmap(String coverUrl, long gen) {
     if (coverUrl == null || coverUrl.isEmpty()) return;
-    try (InputStream in = new URL(coverUrl).openStream()) {
-      Bitmap bm = BitmapFactory.decodeStream(in);
-      if (bm != null && monitorGeneration == gen) {
+    new Thread(() -> {
+      HttpURLConnection c = null;
+      Bitmap bitmap = null;
+      try {
+        c = (HttpURLConnection) new URL(coverUrl).openConnection();
+        c.setInstanceFollowRedirects(true);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("User-Agent", UA);
+        c.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) return;
+        int length = c.getContentLength();
+        if (length > 8 * 1024 * 1024) return;
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        try (InputStream in = c.getInputStream()) {
+          for (int n; (n = in.read(buffer)) != -1; ) {
+            total += n;
+            if (total > 8 * 1024 * 1024) throw new IOException("Preview too large");
+            bytes.write(buffer, 0, n);
+          }
+        }
+        byte[] data = bytes.toByteArray();
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return;
+        int sample = 1;
+        while (bounds.outWidth / sample > 720 || bounds.outHeight / sample > 720) sample *= 2;
+        BitmapFactory.Options decode = new BitmapFactory.Options();
+        decode.inSampleSize = sample;
+        bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, decode);
+        if (bitmap == null) return;
+        final Bitmap ready = bitmap;
+        bitmap = null;
         runOnUiThread(() -> {
           if (isAlive() && monitorGeneration == gen) {
-            ((ImageView) findViewById(R.id.download_preview)).setImageBitmap(bm);
+            ((ImageView) findViewById(R.id.download_preview)).setImageBitmap(ready);
+          } else if (!ready.isRecycled()) {
+            ready.recycle();
           }
         });
+      } catch (Exception ignored) {
+      } finally {
+        if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+        if (c != null) c.disconnect();
       }
-    } catch (Exception ignored) {}
+    }, "Kadro-preview").start();
   }
 
   void applyYtdlPlatformOptions(YoutubeDLRequest req, String url) {
@@ -2218,11 +2529,39 @@ public class MainActivity extends AppCompatActivity {
     ByteArrayOutputStream buf = new ByteArrayOutputStream();
     try (InputStream in = c.getInputStream()) {
       byte[] part = new byte[8192];
-      for (int n; (n = in.read(part)) > 0; ) buf.write(part, 0, n);
+      for (int n; (n = in.read(part)) > 0; ) {
+        if (buf.size() + n > 8 * 1024 * 1024) throw new IOException("TikTok page too large");
+        buf.write(part, 0, n);
+      }
     } finally {
       c.disconnect();
     }
     return Tt.item(buf.toString("UTF-8"), responseHost, responseCode, contentType);
+  }
+
+  String safeLocalFileBaseName(String title) {
+    String name = title == null ? "" : title.trim();
+    int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+    if (slash >= 0) name = name.substring(slash + 1);
+    int dot = name.lastIndexOf('.');
+    if (dot > 0) name = name.substring(0, dot);
+    name = name.replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]+", "_")
+        .replaceAll("[^\\p{L}\\p{N} _().-]+", "_")
+        .trim()
+        .replaceAll("\\s+", "_")
+        .replaceAll("^[. ]+", "")
+        .replaceAll("[. ]+$", "");
+    if (name.length() > 80) name = name.substring(0, 80).replaceAll("[. _-]+$", "");
+    return name.isEmpty() ? "media" : name;
+  }
+
+  String uniqueLocalFileBaseName(File dir, String base, String extension) {
+    String candidate = base;
+    int suffix = 2;
+    while (new File(dir, candidate + "." + extension).exists() && suffix < 10000) {
+      candidate = base + "_" + suffix++;
+    }
+    return candidate;
   }
 
   File getOutputDir(String filename, boolean useGalleryFolders, boolean isRingtone) {
@@ -2239,7 +2578,8 @@ public class MainActivity extends AppCompatActivity {
           : Environment.DIRECTORY_PICTURES;
     }
     File out = new File(Environment.getExternalStoragePublicDirectory(baseDir), "Kadro");
-    if (!out.exists()) out.mkdirs();
+    if (!out.isDirectory() && !out.mkdirs()) throw new IllegalStateException("Cannot create output directory");
+    if (!out.isDirectory() || !out.canWrite()) throw new IllegalStateException("Output directory is not writable");
     return out;
   }
 
@@ -2461,8 +2801,12 @@ public class MainActivity extends AppCompatActivity {
     Work.begin(this, ((TextView) findViewById(R.id.download_name)).getText().toString());
     new Thread(() -> {
       boolean ok = false;
+      File workDirForCleanup = null;
+      File gifOutputForCleanup = null;
+      String baseNameForCleanup = null;
       try {
         if (!waitForYtdlReady()) throw new IOException("yt-dlp unavailable");
+        if (monitorGeneration != gen || !processId.equals(activeYtdlProcessId)) return;
         String author = meta != null ? meta.optString("uploader", meta.optString("channel", ""))
             : (ttMeta != null ? ttMeta.getJSONObject("author").optString("uniqueId", "tiktok") : "");
         if (author.isEmpty()) author = pendingPlatform.toLowerCase(Locale.ROOT);
@@ -2475,7 +2819,14 @@ public class MainActivity extends AppCompatActivity {
         File workDir = isGif
             ? new File(getCacheDir(), "gif_work")
             : getOutputDir("." + dlExt, opts.galleryFolders, isRingtone);
-        if (!workDir.exists()) workDir.mkdirs();
+        if (!workDir.exists() && !workDir.mkdirs()) throw new IOException("Cannot create output directory");
+        baseName = uniqueLocalFileBaseName(workDir, baseName, dlExt);
+        workDirForCleanup = workDir;
+        baseNameForCleanup = baseName;
+        if (isGif) {
+          File gifDir = getOutputDir(".gif", true, false);
+          baseName = uniqueLocalFileBaseName(gifDir, baseName, "gif");
+        }
 
         // Cap GIF duration at 20s for sane file size
         DownloadOptions execOpts = opts;
@@ -2496,6 +2847,7 @@ public class MainActivity extends AppCompatActivity {
         boolean allowAutoRetry = p.getBoolean("auto_retry_engine", true) && isOnWifi();
         for (int attempt = 0; ; attempt++) {
           try {
+            if (monitorGeneration != gen || !processId.equals(activeYtdlProcessId)) return;
             YoutubeDL.getInstance().execute(request, processId, (progress, etaInSeconds, line) -> {
               if (monitorGeneration != gen) return kotlin.Unit.INSTANCE;
               final int pct = (int) Math.max(0, Math.min(100, progress));
@@ -2527,7 +2879,7 @@ public class MainActivity extends AppCompatActivity {
             break;
           } catch (Exception ex) {
             if (attempt > 0 || !allowAutoRetry || monitorGeneration != gen
-                || activeYtdlProcessId == null || !TimeUtils.isRetryableYtdlError(ex.getMessage())) {
+                || !processId.equals(activeYtdlProcessId) || !TimeUtils.isRetryableYtdlError(ex.getMessage())) {
               throw ex;
             }
             YoutubeDL.getInstance().updateYoutubeDL(getApplicationContext(), YoutubeDL.UpdateChannel._STABLE);
@@ -2546,10 +2898,12 @@ public class MainActivity extends AppCompatActivity {
           });
           File gifDir = getOutputDir(".gif", true, false);
           File gifOut = new File(gifDir, baseName + ".gif");
+          gifOutputForCleanup = gifOut;
           List<String> ffArgs = Arrays.asList(
               "-i", saved.getAbsolutePath(),
               "-t", String.valueOf(MAX_GIF_SECONDS),
-              "-vf", "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+              "-filter_complex", "[0:v]fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse[v]",
+              "-map", "[v]", "-an",
               gifOut.getAbsolutePath()
           );
           runLocalFfmpeg(ffArgs);
@@ -2596,6 +2950,18 @@ public class MainActivity extends AppCompatActivity {
           ((TextView) findViewById(R.id.download_remaining)).setText(fYMsg);
         });
       } finally {
+        if (!ok) {
+          if (gifOutputForCleanup != null) gifOutputForCleanup.delete();
+          if (workDirForCleanup != null && baseNameForCleanup != null) {
+            File[] leftovers = workDirForCleanup.listFiles();
+            if (leftovers != null) {
+              String prefix = baseNameForCleanup + ".";
+              for (File leftover : leftovers) {
+                if (leftover.getName().startsWith(prefix)) leftover.delete();
+              }
+            }
+          }
+        }
         if (processId.equals(activeYtdlProcessId)) activeYtdlProcessId = null;
         Work.end(this, ok);
       }
@@ -2604,11 +2970,13 @@ public class MainActivity extends AppCompatActivity {
 
   long save(String url, String name, String sourceUrl, DownloadOptions opts) {
     Uri uri = Uri.parse(url);
-    String subDir = opts.galleryFolders
-        ? (name.endsWith(".mp4") ? Environment.DIRECTORY_MOVIES
-            : name.endsWith(".mp3") ? Environment.DIRECTORY_MUSIC
-            : Environment.DIRECTORY_PICTURES)
-        : Environment.DIRECTORY_DOWNLOADS;
+    String subDir = DownloadOptions.MODE_RINGTONE.equals(opts.mode)
+        ? Environment.DIRECTORY_RINGTONES
+        : opts.galleryFolders
+            ? (name.endsWith(".mp4") ? Environment.DIRECTORY_MOVIES
+                : name.endsWith(".mp3") ? Environment.DIRECTORY_MUSIC
+                : Environment.DIRECTORY_PICTURES)
+            : Environment.DIRECTORY_DOWNLOADS;
     DownloadManager.Request r = new DownloadManager.Request(uri)
         .addRequestHeader("User-Agent", UA)
         .addRequestHeader("Referer", "https://www.tiktok.com/")
@@ -2967,15 +3335,20 @@ public class MainActivity extends AppCompatActivity {
   }
 
   File copyUriToTemp(Uri uri, String suffix) throws IOException {
-    File tmp = new File(getCacheDir(), "local_in_" + System.currentTimeMillis() + suffix);
-    try (InputStream in = getContentResolver().openInputStream(uri);
-         OutputStream out = new FileOutputStream(tmp)) {
-      if (in == null) throw new IOException("Cannot read file");
-      byte[] buf = new byte[16384];
-      int n;
-      while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    File tmp = File.createTempFile("kadro_local_", suffix, getCacheDir());
+    try {
+      try (InputStream in = getContentResolver().openInputStream(uri);
+           OutputStream out = new FileOutputStream(tmp)) {
+        if (in == null) throw new IOException("Cannot read file");
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      }
+      return tmp;
+    } catch (IOException | RuntimeException e) {
+      if (tmp.exists()) tmp.delete();
+      throw e;
     }
-    return tmp;
   }
 
   void item(DownloadManager dm, long id, String title) {
@@ -3125,8 +3498,8 @@ public class MainActivity extends AppCompatActivity {
   void localCopyToRingtone(Uri audioUri, String title) {
     new Thread(() -> {
       try {
-        String cleanName = title.replaceFirst("\\.[^.]+$", "") + ".mp3";
-        File outDir = getOutputDir(cleanName, false, true);
+        File outDir = getOutputDir(".mp3", false, true);
+        String cleanName = uniqueLocalFileBaseName(outDir, safeLocalFileBaseName(title), "mp3") + ".mp3";
         File outFile = new File(outDir, cleanName);
         try (InputStream in = getContentResolver().openInputStream(audioUri);
              OutputStream out = new FileOutputStream(outFile)) {
@@ -3154,8 +3527,9 @@ public class MainActivity extends AppCompatActivity {
       File tmp = null;
       try {
         tmp = copyUriToTemp(videoUri, ".mp4");
-        String base = title.replaceFirst("\\.[^.]+$", "") + (asRingtone ? "_ringtone" : "");
-        File outDir = getOutputDir(base + ".mp3", p.getBoolean("gallery", false), asRingtone);
+        String base = safeLocalFileBaseName(title) + (asRingtone ? "_ringtone" : "");
+        File outDir = getOutputDir(".mp3", p.getBoolean("gallery", false), asRingtone);
+        base = uniqueLocalFileBaseName(outDir, base, "mp3");
         File outFile = new File(outDir, base + ".mp3");
         List<String> args = Arrays.asList(
             "-i", tmp.getAbsolutePath(),
@@ -3213,14 +3587,16 @@ public class MainActivity extends AppCompatActivity {
             File tmp = null;
             try {
               tmp = copyUriToTemp(videoUri, ".mp4");
-              String base = title.replaceFirst("\\.[^.]+$", "") + "_" + fStart + "s";
-              File outDir = getOutputDir(base + ".gif", true, false);
+              String base = safeLocalFileBaseName(title) + "_" + fStart + "s";
+              File outDir = getOutputDir(".gif", true, false);
+              base = uniqueLocalFileBaseName(outDir, base, "gif");
               File outFile = new File(outDir, base + ".gif");
               List<String> args = Arrays.asList(
                   "-ss", String.valueOf(fStart),
                   "-t", String.valueOf(fDur),
                   "-i", tmp.getAbsolutePath(),
-                  "-vf", "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+                  "-filter_complex", "[0:v]fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse[v]",
+              "-map", "[v]", "-an",
                   outFile.getAbsolutePath());
               runLocalFfmpeg(args);
               registerYtdlFile(outFile, "gif", "", true);

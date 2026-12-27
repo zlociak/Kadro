@@ -70,7 +70,9 @@ class TimeUtils {
     int end = te.isEmpty() ? -1 : parseSeconds(te);
     if (!te.isEmpty() && end < 0) return "invalid_end";
     if (end >= 0 && end <= start) return "order";
-    if (maxDurationSec > 0 && start >= maxDurationSec) return "exceeds";
+    if (maxDurationSec > 0 && (start >= maxDurationSec || (end >= 0 && end > maxDurationSec))) {
+      return "exceeds";
+    }
     return null;
   }
 
